@@ -4,7 +4,8 @@ import Combine
 
 // MARK: - 录一条
 //
-// 打开摄像头开关以后按播放：这时才开摄像头，真的开始录了提词条才出来，所以第一句不会漏；
+// 打开摄像头开关以后按播放：这时才开摄像头，先在摄像头底下出一面小镜子（CameraMirror）、倒数 3 秒看看离镜头多远，
+// 倒数完才开始录，提词条才开始走，所以第一句不会漏；
 // 结束（⌥Esc 或者念完），录像停、摄像头关，窗口里马上回放这一条，看看眼神是不是对着镜头。
 // 不录的时候摄像头一直关着，不亮灯，窗口里也没有预览。
 // 录好一条，窗口会自己到前面来回放它。视频存在「影片/Eyeline」里，左边稿子下面列着录过的每一条，
@@ -16,6 +17,7 @@ import Combine
 final class TakeRecorder: NSObject, ObservableObject {
     enum Problem: Equatable {
         case cameraDenied
+        case microphoneDenied
         case screenDenied
         case noCamera
         case failed
@@ -26,6 +28,8 @@ final class TakeRecorder: NSObject, ObservableObject {
         let url: URL
         let date: Date
         var id: URL { url }
+        /// 只录了声音（.m4a）。
+        var isAudio: Bool { url.pathExtension.lowercased() == "m4a" }
 
         /// 文件名去掉最后的日期时间，就是那份稿子的标题。
         var title: String {
@@ -55,6 +59,8 @@ final class TakeRecorder: NSObject, ObservableObject {
     private let screen = ScreenCapture()
     /// 屏幕上的圆框人像。
     let bubble = CameraBubble()
+    /// 只录人像时，摄像头底下看自己的小镜子。
+    let mirror = CameraMirror()
 
     /// 录屏幕：录哪块（AppKit 全局坐标）、在哪块屏幕上；圆框人像放哪、多大（nil 是不要人像）；
     /// Eyeline 自己的窗口藏不藏（留下 keeping 里的）。
@@ -70,6 +76,10 @@ final class TakeRecorder: NSObject, ObservableObject {
     private let session = AVCaptureSession()
     private let output = AVCaptureMovieFileOutput()
     private let queue = DispatchQueue(label: "com.omniomo.eyeline.camera")
+    /// 只录声音：单独一个只有麦克风的会话，写成 .m4a。
+    private let audioSession = AVCaptureSession()
+    private let audioOutput = AVCaptureAudioFileOutput()
+    private var audioConfigured = false
     private var configured = false
     /// 正在录的文件：列表里先不放它。
     private var recordingURL: URL?
@@ -106,9 +116,12 @@ final class TakeRecorder: NSObject, ObservableObject {
 
     /// 关摄像头（正在录就先停）。
     func close() {
+        mirror.hide()
         queue.async {
             if self.output.isRecording { self.output.stopRecording() }
             if self.session.isRunning { self.session.stopRunning() }
+            if self.audioOutput.isRecording { self.audioOutput.stopRecording() }
+            if self.audioSession.isRunning { self.audioSession.stopRunning() }
             DispatchQueue.main.async { self.isRunning = false }
         }
     }
@@ -124,23 +137,64 @@ final class TakeRecorder: NSObject, ObservableObject {
         }
     }
 
+    /// 只录人像：先开镜头（还不录），摄像头底下出镜子，倒数完再 startRecording。
+    /// 没给摄像头权限就什么都不做（返回 false），直接 startRecording 去报问题。
+    func prepareCamera(centerX: CGFloat, top: CGFloat) -> Bool {
+        let fake = UserDefaults.standard.bool(forKey: "fakeCamera")
+        guard fake || AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return false }
+        dismiss()
+        problem = nil
+        mirror.show(session: session, fake: fake, centerX: centerX, top: top)
+        // 测试时不开真的镜头
+        guard !fake else { return true }
+        queue.async { self.run() }
+        return true
+    }
+
     /// 准备了又不录了。
     func cancelPreparation() {
         bubble.hide()
+        mirror.hide()
         composite.cancelPreparation()
+        queue.async {
+            if !self.output.isRecording, self.session.isRunning { self.session.stopRunning() }
+        }
         isRunning = false
     }
 
     /// 开摄像头、开始录。真的录上了再调用 started（这时候才出提词条）；录不了也会调用，提词照常。
-    /// composition + shot：录屏幕；nil 是直接录摄像头。
-    func startRecording(title: String, composition: Composition? = nil, shot: ScreenShot? = nil, started: @escaping () -> Void) {
-        if composition != nil, !ScreenCapture.allowed {
+    /// composition + shot：录屏幕；nil 是直接录摄像头。audioOnly：只录声音。
+    func startRecording(title: String, composition: Composition? = nil, shot: ScreenShot? = nil, audioOnly: Bool = false,
+                        started: @escaping () -> Void) {
+        if audioOnly {
+            switch AVCaptureDevice.authorizationStatus(for: .audio) {
+            case .authorized:
+                break
+            case .notDetermined:
+                AVCaptureDevice.requestAccess(for: .audio) { granted in
+                    DispatchQueue.main.async {
+                        if granted {
+                            self.startRecording(title: title, audioOnly: true, started: started)
+                        } else {
+                            self.problem = .microphoneDenied
+                            started()
+                        }
+                    }
+                }
+                return
+            default:
+                problem = .microphoneDenied
+                started()
+                return
+            }
+        }
+        if composition?.layout.needsScreen == true, !ScreenCapture.allowed {
             // 还没给「屏幕录制」权限（按播放时已经先看过一次，这里是保险）
             problem = .screenDenied
             started()
             return
         }
-        let needsCamera = (composition?.layout.needsCamera ?? true) && !UserDefaults.standard.bool(forKey: "fakeCamera")
+        let needsCamera = !audioOnly && (composition?.layout.needsCamera ?? true) && !UserDefaults.standard.bool(forKey: "fakeCamera")
         switch needsCamera ? AVCaptureDevice.authorizationStatus(for: .video) : .authorized {
         case .authorized:
             break
@@ -166,7 +220,7 @@ final class TakeRecorder: NSObject, ObservableObject {
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
         let name = title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         let base = name.isEmpty ? "Eyeline" : String(name.prefix(40))
-        let url = TakeRecorder.folder.appendingPathComponent("\(base) \(formatter.string(from: Date())).mov")
+        let url = TakeRecorder.folder.appendingPathComponent("\(base) \(formatter.string(from: Date())).\(audioOnly ? "m4a" : "mov")")
         try? FileManager.default.createDirectory(at: TakeRecorder.folder, withIntermediateDirectories: true)
         dismiss()
         problem = nil
@@ -219,11 +273,29 @@ final class TakeRecorder: NSObject, ObservableObject {
             }
             return
         }
+        if audioOnly {
+            queue.async {
+                guard self.runAudio(), !self.audioOutput.isRecording else {
+                    Log.info("can't record audio")
+                    DispatchQueue.main.async {
+                        self.recordingURL = nil
+                        self.problem = .failed
+                        self.fireStarted()
+                    }
+                    return
+                }
+                Log.info("recording audio to \(url.path)")
+                self.audioOutput.startRecording(to: url, outputFileType: .m4a, recordingDelegate: self)
+                DispatchQueue.main.async { self.isRecording = true }
+            }
+            return
+        }
         queue.async {
             if !self.session.isRunning { self.run() }
             guard self.session.isRunning, !self.output.isRecording else {
                 Log.info("can't record: running \(self.session.isRunning) recording \(self.output.isRecording)")
                 DispatchQueue.main.async {
+                    self.mirror.hide()
                     self.recordingURL = nil
                     self.fireStarted()
                 }
@@ -246,8 +318,10 @@ final class TakeRecorder: NSObject, ObservableObject {
             }
             return
         }
+        mirror.hide()
         queue.async {
             if self.output.isRecording { self.output.stopRecording() }
+            if self.audioOutput.isRecording { self.audioOutput.stopRecording() }
         }
     }
 
@@ -279,7 +353,7 @@ final class TakeRecorder: NSObject, ObservableObject {
         let urls = (try? FileManager.default.contentsOfDirectory(at: TakeRecorder.folder, includingPropertiesForKeys: keys,
                                                                   options: [.skipsHiddenFiles])) ?? []
         takes = urls
-            .filter { ["mov", "mp4", "m4v"].contains($0.pathExtension.lowercased()) && $0 != recordingURL }
+            .filter { ["mov", "mp4", "m4v", "m4a"].contains($0.pathExtension.lowercased()) && $0 != recordingURL }
             .map { url in
                 let values = try? url.resourceValues(forKeys: Set(keys))
                 return Take(url: url, date: values?.creationDate ?? values?.contentModificationDate ?? .distantPast)
@@ -389,7 +463,31 @@ final class TakeRecorder: NSObject, ObservableObject {
         if !session.isRunning { session.startRunning() }
         let running = session.isRunning
         Log.info("camera running \(running), inputs \(session.inputs.count), outputs \(session.outputs.count)")
-        DispatchQueue.main.async { self.isRunning = running }
+        DispatchQueue.main.async {
+            self.isRunning = running
+            self.mirror.cameraStarted()
+        }
+    }
+
+    /// 只录声音用的会话：只有麦克风（系统默认的那个）。开着才能录；录完就关。
+    private func runAudio() -> Bool {
+        if !audioConfigured {
+            audioSession.beginConfiguration()
+            guard let microphone = AVCaptureDevice.default(for: .audio),
+                  let input = try? AVCaptureDeviceInput(device: microphone), audioSession.canAddInput(input),
+                  audioSession.canAddOutput(audioOutput) else {
+                audioSession.commitConfiguration()
+                return false
+            }
+            audioSession.addInput(input)
+            audioSession.addOutput(audioOutput)
+            audioOutput.audioSettings = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000,
+                                         AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 160_000]
+            audioSession.commitConfiguration()
+            audioConfigured = true
+        }
+        if !audioSession.isRunning { audioSession.startRunning() }
+        return audioSession.isRunning
     }
 
     /// MacBook 自己的摄像头优先（提词条在它下面），没有再用别的。
@@ -405,7 +503,10 @@ final class TakeRecorder: NSObject, ObservableObject {
 extension TakeRecorder: AVCaptureFileOutputRecordingDelegate {
     func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
         Log.info("recording started")
-        DispatchQueue.main.async { self.fireStarted() }
+        DispatchQueue.main.async {
+            self.mirror.shrink()
+            self.fireStarted()
+        }
     }
 
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo url: URL,
@@ -418,6 +519,7 @@ extension TakeRecorder: AVCaptureFileOutputRecordingDelegate {
         // 录完就关摄像头：不录的时候不亮灯。
         queue.async {
             if !self.output.isRecording, self.session.isRunning { self.session.stopRunning() }
+            if !self.audioOutput.isRecording, self.audioSession.isRunning { self.audioSession.stopRunning() }
             DispatchQueue.main.async { self.isRunning = false }
         }
         DispatchQueue.main.async { self.finished(url, ok: finished) }

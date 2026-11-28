@@ -19,6 +19,12 @@ struct TakeRow: View {
         SidebarRowLayout(dot: new) {
             if let thumbnail {
                 Image(nsImage: thumbnail).resizable().aspectRatio(contentMode: .fill)
+            } else if take.isAudio {
+                // 只录了声音：没有画面，画一个声波
+                ZStack {
+                    Paper.haze
+                    Image(systemName: "waveform").font(.system(size: 13, weight: .medium)).foregroundStyle(Paper.accent)
+                }
             } else {
                 Paper.haze
             }
@@ -88,6 +94,7 @@ struct TakeOverlay: View {
     }
 
     private var index: Int? { recorder.takes.firstIndex { $0.url == url } }
+    private var isAudio: Bool { url.pathExtension.lowercased() == "m4a" }
 
     private func show(_ offset: Int) {
         guard let index, let take = recorder.takes[safe: index + offset] else { return }
@@ -97,7 +104,11 @@ struct TakeOverlay: View {
     var body: some View {
         VStack(spacing: 14) {
             ZStack {
-                PlayerSurface(player: playback.player)
+                if isAudio {
+                    AudioSurface()
+                } else {
+                    PlayerSurface(player: playback.player)
+                }
                 // 停着的时候中间一个大播放键
                 if !playback.playing {
                     Image(systemName: "play.fill")
@@ -109,8 +120,8 @@ struct TakeOverlay: View {
                         .transition(.opacity)
                 }
             }
-            // 按视频自己的比例摆：不留黑边
-            .aspectRatio(playback.aspect, contentMode: .fit)
+            // 按视频自己的比例摆：不留黑边（只有声音的就是一块扁一点的底）
+            .aspectRatio(isAudio ? 2.4 : playback.aspect, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
             .onTapGesture { playback.toggle() }
@@ -404,6 +415,19 @@ struct Scrubber: View {
     }
 }
 
+/// 只录了声音的那一条：没有画面，一块浅色的底，中间一个声波。
+struct AudioSurface: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(LinearGradient(colors: [Color(rgb: 0xE6EFFA), Color(rgb: 0xF3EEF7)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Image(systemName: "waveform")
+                .font(.system(size: 54, weight: .light))
+                .foregroundStyle(Paper.accent)
+        }
+    }
+}
+
 /// 只画画面：一层 AVPlayerLayer，圆角（底色是很浅的灰，不用黑）。不用 AVKit 的播放器（SwiftUI 的 VideoPlayer 在 macOS 26 上会闪退，
 /// AVPlayerView 自带的控制条又小又难点），控制都在 TakeOverlay 里自己做。
 struct PlayerSurface: NSViewRepresentable {
@@ -485,6 +509,7 @@ struct CameraNote: View {
     var body: some View {
         switch problem {
         case .cameraDenied: SettingsNote(symbol: "video.slash", text: String(localized: "Camera is off"), pane: "Privacy_Camera")
+        case .microphoneDenied: SettingsNote(symbol: "mic.slash", text: String(localized: "Microphone is off"), pane: "Privacy_Microphone")
         case .screenDenied: SettingsNote(symbol: "rectangle.dashed", text: String(localized: "Screen recording is off"), pane: "Privacy_ScreenCapture")
         case .noCamera: SettingsNote(symbol: "video.slash", text: String(localized: "No camera found"))
         case .failed: SettingsNote(symbol: "exclamationmark.circle", text: String(localized: "The take couldn’t be saved"))

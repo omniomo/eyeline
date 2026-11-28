@@ -33,7 +33,7 @@ struct ModeButton: View {
             tipTask?.cancel()
             if inside {
                 tipTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    try? await Task.sleep(nanoseconds: hoverTipDelay)
                     if !Task.isCancelled { tip = true }
                 }
             } else {

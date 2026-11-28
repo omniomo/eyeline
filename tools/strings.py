@@ -28,8 +28,8 @@ ZH = {
     "Count down before a steady scroll": "匀速滚动前倒计时",
     "Turn slides automatically": "读完一页自动翻页",
     "When a slide's lines are finished, go to the next slide. Off: wait at the end of the slide until you turn it.": "读完本页台词后自动翻到下一页。关闭后将停在本页末尾，等待手动翻页。",
-    "Hold for a moment at ⏸": "遇到 ⏸ 时稍作停顿",
-    "Skip lines marked ✂": "跳过标有 ✂ 的句子",
+    "Hold for a moment at //": "遇到 // 时稍作停顿",
+    "Skip text struck out with ~~": "跳过用 ~~ 划掉的句子",
     "Reading": "朗读",
     "Pause or resume": "暂停 / 继续",
     "Faster, slower": "加速 / 减速",
@@ -215,6 +215,12 @@ ZH = {
     "Trimming…": "正在剪辑…",
     "Trimmed · the original is in the Trash": "已剪好 · 原视频在废纸篓",
     "Couldn’t trim the take": "没能剪好这段视频",
+    "Check for Updates…": "检查更新…",
+    "Check for updates automatically": "自动检查更新",
+    "Audio only": "只录声音",
+    "Microphone is off": "麦克风未授权",
+    "Screen only": "只录屏幕",
+    "With camera bubble": "带上人像",
 }
 
 catalog = {"sourceLanguage": "en", "strings": {}, "version": "1.0"}

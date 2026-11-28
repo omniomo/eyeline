@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - 画面：录什么
 //
-// 底栏上一个按钮（现在录什么的图标）；点开是一块玻璃：几张小画——人像 / 屏幕 / 屏幕 + 人像 / 不录制，
+// 底栏上一个按钮（现在录什么的图标）；点开是一块玻璃：四张小画——人像 / 屏幕（带不带人像两个小样）/ 只录声音 / 不录制，
 // 按播放不再问，直接照这里录；选过的会记住。默认「屏幕 + 人像」，横屏。
 // 录屏幕时：录整块屏幕（设置里可以改成放映时只录幻灯片）；圆框人像是屏幕上的一个圆，拖到哪录到哪（见 CameraBubble）。
 
@@ -12,6 +12,7 @@ extension RecordLayout {
         case .camera: return String(localized: "Camera")
         case .screen: return String(localized: "Screen")
         case .both: return String(localized: "Screen + camera")
+        case .audio: return String(localized: "Audio only")
         }
     }
 
@@ -20,6 +21,7 @@ extension RecordLayout {
         case .camera: return "video"
         case .screen: return "macwindow"
         case .both: return "rectangle.inset.bottomright.filled"
+        case .audio: return "waveform"
         }
     }
 }
@@ -56,7 +58,7 @@ struct ShotButton: View {
             tipTask?.cancel()
             if inside {
                 tipTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    try? await Task.sleep(nanoseconds: hoverTipDelay)
                     if !Task.isCancelled { tip = true }
                 }
             } else {
@@ -76,80 +78,200 @@ struct ShotButton: View {
     }
 }
 
-/// 打开的面板：四张小画并排，点一张就收起。（放映时录整块屏幕还是只录幻灯片，在设置 › 录制里。）
+/// 打开的面板：四张小画——人像 / 屏幕 / 只录声音 / 不录制，一眼就能挑。屏幕那张里并排两个小样：
+/// 只录屏幕、带上圆框人像，点哪个小样就录哪个，不用再多一行开关；点卡片别的地方是带人像的。
+/// 挑完蓝框先挪过去，面板再收起。
 struct ShotPanel: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prefs: Preferences
     let close: () -> Void
 
+    enum Group: Hashable { case camera, screen, audio, none }
+
+    static func group(of layout: RecordLayout?) -> Group {
+        switch layout {
+        case .camera?: return .camera
+        case .screen?, .both?: return .screen
+        case .audio?: return .audio
+        case nil: return .none
+        }
+    }
+
     var body: some View {
         let shot = model.shot
-        let options: [RecordLayout?] = [.camera, .screen, .both, nil]
+        let current = ShotPanel.group(of: shot)
         HStack(spacing: 6) {
-            ForEach(options, id: \.self) { item in
-                ShotCard(layout: item, selected: item == shot) {
-                    withAnimation(.omoOut(0.3)) { model.setShot(item) }
-                    close()
-                }
+            ForEach([Group.camera, .screen, .audio, .none], id: \.self) { group in
+                ShotCard(title: title(group), variants: variants(group), chosen: shot,
+                         selected: group == current, fallback: representative(group, shot: shot), pick: pick)
             }
         }
         .padding(8)
         .glass(cornerRadius: 22)
         .fixedSize()
     }
+
+    private func pick(_ layout: RecordLayout?) {
+        withAnimation(.omoOut(0.3)) { model.setShot(layout) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { close() }
+    }
+
+    private func variants(_ group: Group) -> [ShotVariant] {
+        switch group {
+        case .camera: return [ShotVariant(layout: .camera, name: title(group))]
+        case .screen: return [ShotVariant(layout: .screen, name: String(localized: "Screen only")),
+                              ShotVariant(layout: .both, name: String(localized: "With camera bubble"))]
+        case .audio: return [ShotVariant(layout: .audio, name: title(group))]
+        case .none: return [ShotVariant(layout: nil, name: title(group))]
+        }
+    }
+
+    /// 点这一张（不是点在小样上）录哪个：屏幕那张是带人像的。
+    private func representative(_ group: Group, shot: RecordLayout?) -> RecordLayout? {
+        switch group {
+        case .camera: return .camera
+        case .screen: return .both
+        case .audio: return .audio
+        case .none: return nil
+        }
+    }
+
+    private func title(_ group: Group) -> String {
+        switch group {
+        case .camera: return String(localized: "Camera")
+        case .screen: return String(localized: "Screen")
+        case .audio: return String(localized: "Audio only")
+        case .none: return String(localized: "Don't record")
+        }
+    }
 }
 
-private struct ShotCard: View {
+struct ShotVariant {
     let layout: RecordLayout?
+    let name: String
+}
+
+/// 一张卡片：上面一块白底小画，下面名字。只有一种的整张就是一个按钮；有两种的白底里并排两个小样，各是一个按钮。
+/// 鼠标停在小样上，下面的名字马上换成那一种的（「只录屏幕」「带上人像」），挪开再换回来；不另外冒一块提示，免得压着卡片的边。
+private struct ShotCard: View {
+    let title: String
+    let variants: [ShotVariant]
+    let chosen: RecordLayout?
     let selected: Bool
+    let fallback: RecordLayout?
+    let pick: (RecordLayout?) -> Void
+    @State private var hovering = false
+    /// 鼠标停在哪个小样上。
+    @State private var hoveredVariant: Int?
+
+    var body: some View {
+        if variants.count == 1 {
+            Button { pick(variants[0].layout) } label: { card }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+        } else {
+            // 小样自己是按钮，点在它们上面不会再走到这里
+            card
+                .onTapGesture { pick(fallback) }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(title)
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 9) {
+            art
+                .frame(width: 108, height: 72)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.85)))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(selected ? Paper.blue.opacity(0.8) : Color.black.opacity(0.06), lineWidth: selected ? 2 : 0.5)
+                )
+            Text(hoveredVariant.map { variants[$0].name } ?? title)
+                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Paper.ink : Paper.charcoal)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(width: 108)
+                .contentTransition(.opacity)
+                .animation(.omoOut(0.15), value: hoveredVariant)
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.black.opacity(hovering && !selected ? 0.04 : 0))
+        )
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+    }
+
+    @ViewBuilder private var art: some View {
+        if variants.count == 1 {
+            ShotArt(layout: variants[0].layout)
+        } else {
+            HStack(spacing: 4) {
+                ForEach(variants.indices, id: \.self) { i in
+                    let variant = variants[i]
+                    ShotChoice(variant: variant, chosen: selected && variant.layout == chosen,
+                               dimmed: selected && variant.layout != chosen,
+                               hover: { inside in
+                                   if inside { hoveredVariant = i } else if hoveredVariant == i { hoveredVariant = nil }
+                               }) { pick(variant.layout) }
+                }
+            }
+        }
+    }
+}
+
+/// 卡片里的一个小样：选着的垫一块淡蓝底，同一张里没选的那个淡一点；鼠标停上去，卡片的名字换成它的（hover）。
+private struct ShotChoice: View {
+    let variant: ShotVariant
+    let chosen: Bool
+    let dimmed: Bool
+    let hover: (Bool) -> Void
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
-        let title = layout?.title ?? String(localized: "Don't record")
         Button(action: action) {
-            VStack(spacing: 9) {
-                ShotArt(layout: layout)
-                    .frame(width: 124, height: 80)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.85)))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(selected ? Paper.blue.opacity(0.8) : Color.black.opacity(0.06), lineWidth: selected ? 2 : 0.5)
-                    )
-                Text(title)
-                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? Paper.ink : Paper.charcoal)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 6)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.black.opacity(hovering && !selected ? 0.04 : 0))
-            )
-            .contentShape(Rectangle())
+            ShotArt(layout: variant.layout, size: CGSize(width: 40, height: 23))
+                .opacity(dimmed && !hovering ? 0.45 : 1)
+                .padding(4)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(chosen ? Paper.blue.opacity(0.16) : Color.black.opacity(hovering ? 0.05 : 0))
+                )
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .onHover { hovering = $0 }
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .onHover { inside in
+            hovering = inside
+            hover(inside)
+        }
+        .accessibilityLabel(variant.name)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
 /// 一张小画：录出来的样子（横屏），屏幕、人各在哪。
 struct ShotArt: View {
     let layout: RecordLayout?
+    /// 不给就是卡片里的大小；卡片里并排两个小样时给小一号
+    var size: CGSize? = nil
 
     var body: some View {
-        let size = CGSize(width: 104, height: 58)
+        let size = self.size ?? CGSize(width: 92, height: 52)
+        let small = size.height < 40
+        let corner: CGFloat = small ? 3.5 : 5
         if let layout {
             content(layout, size)
                 .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.black.opacity(0.1), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color.black.opacity(0.1), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.08), radius: small ? 2 : 3, y: 1)
         } else {
             Image(systemName: "video.slash")
                 .font(.system(size: 20, weight: .regular))
@@ -164,7 +286,7 @@ struct ShotArt: View {
         case .screen:
             MiniScreen()
         case .both:
-            let d = (size.height * 0.42).rounded()
+            let d = (size.height * (size.height < 40 ? 0.5 : 0.42)).rounded()
             ZStack(alignment: .bottomTrailing) {
                 MiniScreen()
                 MiniPerson()
@@ -174,6 +296,26 @@ struct ShotArt: View {
                     .background(Circle().fill(.white))
                     .shadow(color: .black.opacity(0.18), radius: 1.5, y: 0.5)
                     .padding(size.height * 0.08)
+            }
+        case .audio:
+            MiniWave()
+        }
+    }
+}
+
+/// 小画里的声音：浅色底上一排高高低低的竖条。
+private struct MiniWave: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let w = geometry.size.width, h = geometry.size.height
+            let bars: [CGFloat] = [0.18, 0.34, 0.56, 0.4, 0.72, 0.5, 0.3, 0.62, 0.84, 0.52, 0.36, 0.6, 0.42, 0.24, 0.14]
+            ZStack {
+                LinearGradient(colors: [Color(rgb: 0xE6EFFA), Color(rgb: 0xF3EEF7)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                HStack(spacing: w * 0.022) {
+                    ForEach(bars.indices, id: \.self) { i in
+                        Capsule().fill(Paper.accent.opacity(0.85)).frame(width: w * 0.03, height: max(2, h * 0.7 * bars[i]))
+                    }
+                }
             }
         }
     }

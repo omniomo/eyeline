@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if Probe.runIfRequested() { return }
         MenuTrim.start()
+        _ = Updater.shared
     }
 
     /// 关掉窗口不退出：提词条可能还开着。点 Dock 图标再打开窗口。
@@ -54,6 +55,9 @@ struct PromptCommands: Commands {
     @ObservedObject var prefs: Preferences
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { Updater.shared.check() }
+        }
         // 设置、快捷键都在主窗口里浮起来（不另开窗口）
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { model.show(.settings) }

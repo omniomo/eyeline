@@ -17,6 +17,8 @@ final class CountdownPanel {
 
     let state = State()
     private var panel: NSPanel?
+    /// 倒数的圆在屏幕上的位置（测试用）。
+    var frame: CGRect? { panel.flatMap { $0.isVisible ? $0.frame : nil } }
 
     func show(in region: CGRect) {
         let panel = self.panel ?? makePanel()

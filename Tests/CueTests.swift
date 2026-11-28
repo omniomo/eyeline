@@ -32,6 +32,19 @@ final class CueTests: XCTestCase {
         XCTAssertEqual(cues.timed, 140)
     }
 
+    func testDurationsInBrackets() {
+        let text = "- 开场（20秒）\n- 举例 (1:30)\n- 收尾【2分钟】\n- 第 (3) 点\n- 结束 [45s]"
+        let cues = Cues(text: text)
+        XCTAssertEqual(cues.items.map(\.text), ["开场", "举例", "收尾", "第 (3) 点", "结束"])
+        XCTAssertEqual(cues.items.map(\.seconds), [20, 90, 120, nil, 45])
+        let bold = Cues(text: "先说 **开场**（20s），再说 **结尾**")
+        XCTAssertEqual(bold.items.map(\.seconds), [20, nil])
+        // 逐字模式里不显示、不念
+        let script = Script(text: "开场（20秒），然后（这句念慢点）往下说")
+        XCTAssertFalse(script.display.contains("20"))
+        XCTAssertTrue(script.display.contains("念慢点"))
+    }
+
     func testCursorPicksTheKeywordItIsIn() {
         let text = "第一个\n第二个\n第三个"
         let cues = Cues(text: text)
@@ -44,6 +57,13 @@ final class CueTests: XCTestCase {
         let text = "要说的\n可以删的 ✂\n最后一个"
         XCTAssertEqual(Cues(text: text).count, 3)
         XCTAssertEqual(Cues(text: text, skipCuts: true).items.map(\.text), ["要说的", "最后一个"])
+    }
+
+    func testStruckKeywordsAreSkippedWhenAsked() {
+        let text = "**开场** 先说\n~~**备用的**~~ 可以不说\n**结尾** //"
+        XCTAssertEqual(Cues(text: text).items.map(\.text), ["开场", "备用的", "结尾"])
+        XCTAssertEqual(Cues(text: text, skipCuts: true).items.map(\.text), ["开场", "结尾"])
+        XCTAssertEqual(Cues(text: "要说的\n~~可以删的~~\n最后一个 //", skipCuts: true).items.map(\.text), ["要说的", "最后一个"])
     }
 
     func testPagesFollowSlideHeadings() {

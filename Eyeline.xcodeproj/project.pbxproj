@@ -18,6 +18,7 @@
 		345D1F63ECE7B5B67602747D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D3762A41806718E34B472008 /* Assets.xcassets */; };
 		411FFEB751605FC76BBA56CD /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EABC899C0582BDBD78CC2F /* Preferences.swift */; };
 		4392D00973001FF034AA25AA /* ShotPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A5EB5A773D124214780EDC /* ShotPicker.swift */; };
+		465208962B94EA4E31B04078 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = CF1C0AE2281C5AD6D95C4709 /* Sparkle */; };
 		4D386C9588A4560924398101 /* ScriptEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62AAFB7BFDC2AEB6F3B51715 /* ScriptEditor.swift */; };
 		51AF57D6E751DFD8BE72A1E6 /* CueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50A912EAB63F128DB6A371F /* CueTests.swift */; };
 		569A132B74E63188B96EA3D8 /* ModePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD1F09D3AE75B1D093B9EE6 /* ModePicker.swift */; };
@@ -40,6 +41,7 @@
 		93281A3CC261000902D9051E /* SlideImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E578A27A1C1014ADEDED004 /* SlideImport.swift */; };
 		9DEB50721F3F062E726756C7 /* CameraBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1072F7466234D9C0B9B10E74 /* CameraBubble.swift */; };
 		A02CFE683347CD3CEA3D2578 /* RibbonLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF77CD1AF03C56E494486DAD /* RibbonLayout.swift */; };
+		A2ECF5A2F154DC3BC7E6E4D8 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = D032308AD163CD13623ED51A /* Updater.swift */; };
 		A444377F777F9710F74EEF0A /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = B539DF19B8C8F152B8CA068C /* LICENSE */; };
 		A520F1FC66AA322C4526A2A6 /* TrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C91951B8ED5D678F91601B6 /* TrackerTests.swift */; };
 		A74D0E7C7AF4AD77B1781751 /* Tokenizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7454169E091BBBFB0E41E73B /* Tokenizer.swift */; };
@@ -56,12 +58,14 @@
 		DCFFA057889A83905FBA70E7 /* TakeRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79FFD8CAC8A6E1A2A41F1BB7 /* TakeRecorder.swift */; };
 		E9CAEC009E1AA6CA761C9097 /* Tokenizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7454169E091BBBFB0E41E73B /* Tokenizer.swift */; };
 		EDFEAD1FD1CD648CDF3F08CC /* Tracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 669402DD6985A42E6B9AB19F /* Tracker.swift */; };
+		FDC9A3CA1D0664996D60B5B9 /* CameraMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 117BE007487FB68A25271E86 /* CameraMirror.swift */; };
 		FDD47523BA6821094748069F /* Installer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93772663964E999487AC9A35 /* Installer.swift */; };
 		FF67022437DAFBD0FDE5941F /* RibbonControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5220ABC347CCC9F140AFB7A4 /* RibbonControls.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1072F7466234D9C0B9B10E74 /* CameraBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraBubble.swift; sourceTree = "<group>"; };
+		117BE007487FB68A25271E86 /* CameraMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMirror.swift; sourceTree = "<group>"; };
 		15EABC899C0582BDBD78CC2F /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		1808FA7DE028004B5A40433D /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		1D87D290D38D53F53B3904A0 /* Hotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotkeys.swift; sourceTree = "<group>"; };
@@ -100,6 +104,7 @@
 		CA5FB879A64FC8F5B3234806 /* PagedScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagedScript.swift; sourceTree = "<group>"; };
 		CBD1F09D3AE75B1D093B9EE6 /* ModePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModePicker.swift; sourceTree = "<group>"; };
 		CCB4D613EC0B1E94E823974E /* Storyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Storyboard.swift; sourceTree = "<group>"; };
+		D032308AD163CD13623ED51A /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		D2BF81A8E742750AF5F3313B /* RibbonController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RibbonController.swift; sourceTree = "<group>"; };
 		D3762A41806718E34B472008 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D77CB01083040B07C64FAA54 /* Prompter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prompter.swift; sourceTree = "<group>"; };
@@ -111,6 +116,17 @@
 		F3D8033D307D432FDAD763A8 /* Eyeline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Eyeline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FA427504F75BA8FB6C6D51BA /* CompositeRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositeRecorder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		90D1669FCB0AFCF4F032E3B6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				465208962B94EA4E31B04078 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		09E78997961DB0A0A530F38D /* Tests */ = {
@@ -127,6 +143,7 @@
 			isa = PBXGroup;
 			children = (
 				1072F7466234D9C0B9B10E74 /* CameraBubble.swift */,
+				117BE007487FB68A25271E86 /* CameraMirror.swift */,
 				BAAB38193CCD582A2917985C /* Countdown.swift */,
 				BBD7AF7948593D243CF874EC /* Design.swift */,
 				1F7F3802CD91E47C7215AB88 /* DropFeedback.swift */,
@@ -200,6 +217,7 @@
 				EDD566D3F099F1AD1011346C /* AppModel.swift */,
 				F0B0D3C15E6D88FC6DDA43BC /* EyelineApp.swift */,
 				93772663964E999487AC9A35 /* Installer.swift */,
+				D032308AD163CD13623ED51A /* Updater.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -274,6 +292,7 @@
 			buildPhases = (
 				35ECEAFDEB43FD2D51597FF8 /* Sources */,
 				66D24BA7FCE15288C70FB75A /* Resources */,
+				90D1669FCB0AFCF4F032E3B6 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -281,6 +300,7 @@
 			);
 			name = Eyeline;
 			packageProductDependencies = (
+				CF1C0AE2281C5AD6D95C4709 /* Sparkle */,
 			);
 			productName = Eyeline;
 			productReference = F3D8033D307D432FDAD763A8 /* Eyeline.app */;
@@ -315,6 +335,9 @@
 			);
 			mainGroup = EDB79BB88AE08D5703C3E452;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BB15529FD7C455B540968F28 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A822853FF6E059E30778F6FC /* Products */;
 			projectDirPath = "";
@@ -348,6 +371,7 @@
 			files = (
 				B1962CBC1CE10075945BF62E /* AppModel.swift in Sources */,
 				9DEB50721F3F062E726756C7 /* CameraBubble.swift in Sources */,
+				FDC9A3CA1D0664996D60B5B9 /* CameraMirror.swift in Sources */,
 				26265627391AE0C869C4EF46 /* CompositeRecorder.swift in Sources */,
 				886F2F015B2D065B70E50504 /* Countdown.swift in Sources */,
 				1C12ABAFE8701ACFF69FD3EC /* Design.swift in Sources */,
@@ -385,6 +409,7 @@
 				BD003C04554BD641C23E642B /* TakeViews.swift in Sources */,
 				E9CAEC009E1AA6CA761C9097 /* Tokenizer.swift in Sources */,
 				EDFEAD1FD1CD648CDF3F08CC /* Tracker.swift in Sources */,
+				A2ECF5A2F154DC3BC7E6E4D8 /* Updater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -473,7 +498,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 88D7C437XC;
@@ -489,7 +514,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				OTHER_CODE_SIGN_FLAGS = "--requirements $(SRCROOT)/tools/eyeline.req";
@@ -556,7 +581,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 88D7C437XC;
@@ -578,7 +603,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -641,6 +666,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		BB15529FD7C455B540968F28 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		CF1C0AE2281C5AD6D95C4709 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BB15529FD7C455B540968F28 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CDABE679921B89E9DF82D32B /* Project object */;
 }

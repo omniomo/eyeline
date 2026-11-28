@@ -29,6 +29,12 @@
 	<string>public.app-category.video</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/omniomo/eyeline/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>DrFSbrclNva3euddcs1lJf77xFU5tvkGxE4BppJrnKE=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 OMO · GPL-3.0 License</string>
 	<key>NSAppleEventsUsageDescription</key>

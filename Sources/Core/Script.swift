@@ -5,8 +5,9 @@ import Foundation
 // 把一份逐字稿变成提词条上的一行字：
 // - 每一行稿子之间空一大格，中间一个小点。
 // - 【】[]（）() 里的字、# 标题、> 引用、⚠️ 后面的话是写给自己看的：照样显示，但不用念。
-// - ⏸ 是停顿：显示成 ‖，匀速时到这里停一下。
-// - ✂ 是可以删掉的句子：设置里打开「跳过 ✂」，整行不显示。
+// - // 是停顿（⏸ 也算；中文输入法打出来的 ／／、、、 也算）：显示成 ‖，匀速时到这里停一下。
+// - ~~划掉的话~~ 是可以删掉的（中文输入法打出来的 ～～ 也算）：照样念、不显示 ~~；
+//   设置里打开「跳过划掉的句子」，划掉的就不显示。整行标了 ✂ 也一样（以前的写法）。
 // - 列表的 1. - * 、表格、分隔线不显示。
 // - 「## 第 3 页」是分页：提词时跟着 Keynote / PowerPoint 翻到第几页，就跳到这一段。
 
@@ -42,6 +43,11 @@ struct Script {
 
     static let gap = "\u{2003}\u{00B7}\u{2003}"
     static let pauseMark = "\u{2009}\u{2016}\u{2009}"
+    /// 括号里只写了一个时长（关键词模式里在这个词停多久）：20秒、20s、1:30、2分钟。
+    static let duration = try! NSRegularExpression(
+        pattern: #"^\s*\d+(?:\.\d+)?\s*(?:[:：]\s*\d{1,2}|秒钟|秒|分钟|分|mins?|m|secs?|s)\s*$"#, options: [.caseInsensitive])
+    /// 划掉的话：~~ ~~ 或者 ～～ ～～ 之间（同一行）。
+    static let strike = try! NSRegularExpression(pattern: "~~(.+?)~~|～～(.+?)～～")
 
     let text: String
     let display: String
@@ -252,7 +258,11 @@ struct Script {
                 while k < stop, source.character(at: k) != close { k += 1 }
                 let end = min(stop, k + 1)
                 flushSpeech(j)
-                pieces.append(Piece(kind: .note, raw: NSRange(location: j, length: end - j), display: nil))
+                // 括号里只有一个时长（关键词模式的计时）：不显示
+                let inner = source.substring(with: NSRange(location: j + 1, length: max(0, min(k, stop) - j - 1)))
+                if Script.duration.firstMatch(in: inner, range: NSRange(location: 0, length: (inner as NSString).length)) == nil {
+                    pieces.append(Piece(kind: .note, raw: NSRange(location: j, length: end - j), display: nil))
+                }
                 j = end
                 speechStart = j
             case 0x26A0:                                                           // ⚠️ 后面整句是备注
@@ -269,6 +279,22 @@ struct Script {
                 let length = variationLength(after: j)
                 pieces.append(Piece(kind: .pause, raw: NSRange(location: j, length: length), display: nil))
                 j += length
+                speechStart = j
+            case 0x2F where j + 1 < stop && source.character(at: j + 1) == 0x2F    // //（网址里的 :// 不算）
+                            && (j == start || source.character(at: j - 1) != 0x3A),
+                 0xFF0F where j + 1 < stop && source.character(at: j + 1) == 0xFF0F,  // ／／
+                 0x3001 where j + 1 < stop && source.character(at: j + 1) == 0x3001:  // 、、（中文输入法把 / 打成了 、）
+                flushSpeech(j)
+                pieces.append(Piece(kind: .pause, raw: NSRange(location: j, length: 2), display: nil))
+                j += 2
+                speechStart = j
+            case 0x7E where j + 1 < stop && source.character(at: j + 1) == 0x7E,     // ~~
+                 0xFF5E where j + 1 < stop && source.character(at: j + 1) == 0xFF5E: // ～～
+                flushSpeech(j)
+                // 要跳过划掉的话：一直跳到同一行里配对的那个 ~~ 后面；没有配对的就只是去掉记号
+                var k = j + 2
+                while skipCuts, k + 1 < stop, !(source.character(at: k) == c && source.character(at: k + 1) == c) { k += 1 }
+                j = skipCuts && k + 1 < stop ? k + 2 : j + 2
                 speechStart = j
             case 0x2702, 0xFE0F, 0xFE0E:                                           // ✂ 和多余的变体符
                 flushSpeech(j)
@@ -304,8 +330,9 @@ struct Script {
 // 关键词模式：提词条一次只给一个关键词，你看着它自己说，按 ⌥→（或者翻页笔、脚踏板）换下一个。
 // - 稿子里有加粗（**懒人**）：加粗的就是关键词，按出现的顺序。同一份逐字稿，逐字和关键词两种模式随时切。
 // - 没有加粗：每一行就是一个关键词。没有逐字稿、只有提纲的人，一行写一个就行。
-// - 关键词后面写 ⏱20（⏱20s、⏱1:30、⏱90秒、⏱2分）：在这里停这么久，到时间自己换下一个；不写就一直等你按。
-// - # 标题、> 引用、表格、分隔线不算；设置里打开「跳过 ✂」时，标了 ✂ 的行也不算。
+// - 关键词后面的括号里写个时长（（20秒）（20s）（1:30）（2分钟），全角半角、【】[] 都行）：在这里停这么久，
+//   到时间自己换下一个；不写就一直等你按。以前的写法 ⏱20 也认。逐字模式里这种括号不显示、不念。
+// - # 标题、> 引用、表格、分隔线不算；设置里打开「跳过划掉的句子」时，~~划掉的~~ 和标了 ✂ 的行也不算。
 
 struct Cues {
     struct Cue: Equatable {
@@ -327,7 +354,9 @@ struct Cues {
 
     private static let bold = try! NSRegularExpression(pattern: #"\*\*(.+?)\*\*|__(.+?)__"#)
     private static let timer = try! NSRegularExpression(
-        pattern: #"\x{23F1}\x{FE0F}?\s*(\d+(?:\.\d+)?)(?:[:：](\d{1,2}))?(秒|分钟|分|min|m|s)?"#, options: [.caseInsensitive])
+        pattern: #"\x{23F1}\x{FE0F}?\s*(\d+(?:\.\d+)?)(?:[:：](\d{1,2}))?(秒|分钟|分|min|m|s)?"#
+            + #"|[（(【\[]\s*(\d+(?:\.\d+)?)\s*(?:[:：]\s*(\d{1,2})|(秒钟|秒|分钟|分|mins?|m|secs?|s))\s*[）)】\]]"#,
+        options: [.caseInsensitive])
     private static let listMarker = try! NSRegularExpression(
         pattern: #"^(?:[-*+•·]\s+(?:\[[ xX]\]\s*)?|\d{1,3}[.、)）]\s*|[（(]\d{1,3}[)）]\s*)"#)
 
@@ -353,13 +382,15 @@ struct Cues {
         if anyBold {
             for line in lines {
                 let matches = Cues.bold.matches(in: text, range: line)
+                let struck = skipCuts ? Script.strike.matches(in: text, range: line).map(\.range) : []
                 for (index, match) in matches.enumerated() {
+                    if struck.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) { continue }
                     let inner = match.range(at: 1).location != NSNotFound ? match.range(at: 1) : match.range(at: 2)
                     // 时长写在这个关键词后面、下一个关键词前面
                     let after = match.range.location + match.range.length
                     let until = index + 1 < matches.count ? matches[index + 1].range.location : line.location + line.length
                     let seconds = Cues.seconds(in: text, range: NSRange(location: after, length: max(0, until - after)))
-                    items.append(Cue(text: Cues.clean(source.substring(with: inner)), raw: inner.location, seconds: seconds))
+                    items.append(Cue(text: Cues.clean(source.substring(with: inner), skipCuts: skipCuts), raw: inner.location, seconds: seconds))
                 }
             }
         } else {
@@ -372,7 +403,7 @@ struct Cues {
                 let rest = NSRange(location: start, length: line.location + line.length - start)
                 let seconds = Cues.seconds(in: text, range: rest)
                 let shown = Cues.timer.stringByReplacingMatches(in: source.substring(with: rest), range: NSRange(location: 0, length: rest.length), withTemplate: "")
-                items.append(Cue(text: Cues.clean(shown), raw: start, seconds: seconds))
+                items.append(Cue(text: Cues.clean(shown, skipCuts: skipCuts), raw: start, seconds: seconds))
             }
         }
         // 没有一个要念的字的（只有括号里的备注之类）不算。
@@ -388,19 +419,22 @@ struct Cues {
     private static func seconds(in text: String, range: NSRange) -> Double? {
         guard range.length > 0, let match = timer.firstMatch(in: text, range: range) else { return nil }
         let source = text as NSString
-        guard let value = Double(source.substring(with: match.range(at: 1))) else { return nil }
-        if match.range(at: 2).location != NSNotFound, let rest = Double(source.substring(with: match.range(at: 2))) {
+        // ⏱20 是第 1–3 组，（20秒）是第 4–6 组
+        let g = match.range(at: 1).location != NSNotFound ? 1 : 4
+        guard let value = Double(source.substring(with: match.range(at: g))) else { return nil }
+        if match.range(at: g + 1).location != NSNotFound, let rest = Double(source.substring(with: match.range(at: g + 1))) {
             return value * 60 + rest
         }
-        let unit = match.range(at: 3).location != NSNotFound ? source.substring(with: match.range(at: 3)).lowercased() : ""
-        let seconds = ["分", "分钟", "min", "m"].contains(unit) ? value * 60 : value
+        let unit = match.range(at: g + 2).location != NSNotFound ? source.substring(with: match.range(at: g + 2)).lowercased() : ""
+        let seconds = ["分", "分钟", "min", "mins", "m"].contains(unit) ? value * 60 : value
         return seconds > 0 ? seconds : nil
     }
 
-    /// 去掉 Markdown 记号、⏸ ✂ 和变体符，留下要显示的字。
-    private static func clean(_ string: String) -> String {
-        var s = string
-        for mark in ["**", "__", "`", "\u{23F8}", "\u{2702}", "\u{FE0F}", "\u{FE0E}"] { s = s.replacingOccurrences(of: mark, with: "") }
+    /// 去掉 Markdown 记号、停顿、✂ 和变体符，留下要显示的字；划掉的话要跳过就整段去掉，不跳过就只去掉 ~~。
+    private static func clean(_ string: String, skipCuts: Bool) -> String {
+        var s = Script.strike.stringByReplacingMatches(in: string, range: NSRange(location: 0, length: (string as NSString).length),
+                                                       withTemplate: skipCuts ? "" : "$1$2")
+        for mark in ["**", "__", "`", "\u{23F8}", "\u{2702}", "\u{FE0F}", "\u{FE0E}", "//", "／／", "、、"] { s = s.replacingOccurrences(of: mark, with: "") }
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

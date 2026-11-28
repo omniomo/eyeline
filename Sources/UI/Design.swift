@@ -84,7 +84,7 @@ struct IconToggle: View {
             tipTask?.cancel()
             if inside {
                 tipTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    try? await Task.sleep(nanoseconds: hoverTipDelay)
                     if !Task.isCancelled { tip = true }
                 }
             } else {
@@ -218,14 +218,21 @@ enum TextCursor {
 }
 
 extension View {
-    /// 鼠标停一下就在上面冒出这句（底栏这些地方用；系统的 tooltip 要等一两秒）。
+    /// 鼠标停一下就在上面冒出这句（底栏这些地方用；系统的 tooltip 要等一两秒，样子也像网页的 title）。
     /// alignment：名字和图标哪边对齐。贴着侧栏边上的图标用 .topLeading / .topTrailing，名字不会被边切掉。
-    func hoverTip(_ text: String, alignment: Alignment = .top) -> some View { modifier(HoverTipModifier(text: text, alignment: alignment)) }
+    /// lift：冒在多高（从图标顶上往上算，含它自己的高度）。
+    func hoverTip(_ text: String, alignment: Alignment = .top, lift: CGFloat = 38) -> some View {
+        modifier(HoverTipModifier(text: text, alignment: alignment, lift: lift))
+    }
 }
+
+/// 鼠标停多久冒出名字：短到像是马上出来，又不会扫过一排图标时一路闪。
+let hoverTipDelay: UInt64 = 150_000_000
 
 private struct HoverTipModifier: ViewModifier {
     let text: String
     let alignment: Alignment
+    let lift: CGFloat
     @State private var tip = false
     @State private var task: Task<Void, Never>?
 
@@ -235,7 +242,7 @@ private struct HoverTipModifier: ViewModifier {
                 task?.cancel()
                 if inside {
                     task = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        try? await Task.sleep(nanoseconds: hoverTipDelay)
                         if !Task.isCancelled { tip = true }
                     }
                 } else {
@@ -245,7 +252,7 @@ private struct HoverTipModifier: ViewModifier {
             .overlay(alignment: alignment) {
                 if tip {
                     HoverTip(text: text)
-                        .offset(y: -38)
+                        .offset(y: -lift)
                         .transition(.opacity.combined(with: .offset(y: 3)))
                 }
             }

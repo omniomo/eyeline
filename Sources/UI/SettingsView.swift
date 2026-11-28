@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var languageMenu = false
     /// 登录时打开：读系统里的真实状态（默认没加进登录项）。
     @State private var openAtLogin = LoginItem.isOn
+    @ObservedObject private var updater = Updater.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -23,6 +24,9 @@ struct SettingsView: View {
                 }
                 SettingsRow(String(localized: "Open at login")) {
                     Switch(isOn: $openAtLogin)
+                }
+                SettingsRow(String(localized: "Check for updates automatically")) {
+                    Switch(isOn: $updater.automaticallyChecks)
                 }
                 SettingsRow(String(localized: "Keyboard shortcuts"), last: true) {
                     PillButton(title: String(localized: "Show")) { openShortcuts() }
@@ -62,10 +66,10 @@ struct SettingsView: View {
                 SettingsRow(String(localized: "Count down before a steady scroll")) {
                     Switch(isOn: $prefs.countdown)
                 }
-                SettingsRow(String(localized: "Hold for a moment at ⏸")) {
+                SettingsRow(String(localized: "Hold for a moment at //")) {
                     Switch(isOn: $prefs.holdAtPauses)
                 }
-                SettingsRow(String(localized: "Skip lines marked ✂"), last: true) {
+                SettingsRow(String(localized: "Skip text struck out with ~~"), last: true) {
                     Switch(isOn: $prefs.skipCuts)
                 }
             }

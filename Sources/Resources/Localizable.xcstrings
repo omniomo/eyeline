@@ -171,6 +171,16 @@
         }
       }
     },
+    "Audio only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只录声音"
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "zh-Hans": {
@@ -287,6 +297,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法打开「%@」"
+          }
+        }
+      }
+    },
+    "Check for Updates…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新…"
+          }
+        }
+      }
+    },
+    "Check for updates automatically": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动检查更新"
           }
         }
       }
@@ -651,12 +681,12 @@
         }
       }
     },
-    "Hold for a moment at ⏸": {
+    "Hold for a moment at //": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "遇到 ⏸ 时稍作停顿"
+            "value": "遇到 // 时稍作停顿"
           }
         }
       }
@@ -1501,6 +1531,16 @@
         }
       }
     },
+    "Screen only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只录屏幕"
+          }
+        }
+      }
+    },
     "Screen recording is allowed": {
       "localizations": {
         "zh-Hans": {
@@ -1621,12 +1661,12 @@
         }
       }
     },
-    "Skip lines marked ✂": {
+    "Skip text struck out with ~~": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过标有 ✂ 的句子"
+            "value": "跳过用 ~~ 划掉的句子"
           }
         }
       }
@@ -2067,6 +2107,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "提词时"
+          }
+        }
+      }
+    },
+    "With camera bubble": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "带上人像"
           }
         }
       }

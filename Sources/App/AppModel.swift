@@ -116,12 +116,18 @@ final class AppModel: ObservableObject {
     /// 剪头去尾：留下 start…end 这一段（不重新编码，几乎一下就好），换掉原来那条（文件名、排的位置不变）。
     /// 原来的进废纸篓：⌘Z（列表里）和提示上的「撤销」把它拿回来。
     func trimTake(_ url: URL, from start: Double, to end: Double) {
-        guard end - start >= Playback.shortestTrim,
-              let export = AVAssetExportSession(asset: AVURLAsset(url: url), presetName: AVAssetExportPresetPassthrough) else { return }
+        let ext = url.pathExtension.lowercased()
+        let asset = AVURLAsset(url: url)
+        // 只有声音的 .m4a 也不重新编码；万一这台 Mac 不让原样导出 m4a，再退一步按 AAC 重新压一遍
+        var session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough)
+        if ext == "m4a", let passthrough = session, !passthrough.supportedFileTypes.contains(.m4a) {
+            session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A)
+        }
+        guard end - start >= Playback.shortestTrim, let export = session else { return }
         // 先写到同一个文件夹里的隐藏文件（列表里看不见），好了再换上去
         let temp = url.deletingLastPathComponent().appendingPathComponent(".trimming-\(UUID().uuidString).\(url.pathExtension)")
         export.outputURL = temp
-        export.outputFileType = url.pathExtension.lowercased() == "mp4" ? .mp4 : .mov
+        export.outputFileType = ext == "mp4" ? .mp4 : ext == "m4a" ? .m4a : .mov
         export.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: end, preferredTimescale: 600))
         let created = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
         let undoManager = mainWindow?.undoManager
@@ -225,10 +231,15 @@ final class AppModel: ObservableObject {
     /// 倒数完要做的：真的开始录。
     private var afterCountdown: (() -> Void)?
 
-    private func startCountdown(in region: CGRect, on screen: NSScreen, then start: @escaping () -> Void) {
+    /// 倒数时录的那块四周有框（录屏幕才有；只录人像时没有）。
+    private var framing = false
+
+    /// region：录的那块（倒数的圆在它正中）。frame：四周画不画框。
+    private func startCountdown(in region: CGRect, on screen: NSScreen, frame: Bool = true, then start: @escaping () -> Void) {
         afterCountdown = start
         staging = true
-        recordingFrame.show(region: region, on: screen)
+        framing = frame
+        if frame { recordingFrame.show(region: region, on: screen) }
         countdown.show(in: region)
         restartCountdown()
     }
@@ -257,7 +268,7 @@ final class AppModel: ObservableObject {
         guard staging else { return }
         countdownWork?.cancel()
         countdown.hide()
-        recordingFrame.recording()
+        if framing { recordingFrame.recording() }
         staging = false
         let start = afterCountdown
         afterCountdown = nil
@@ -269,7 +280,7 @@ final class AppModel: ObservableObject {
         guard staging else { return }
         countdownWork?.cancel()
         countdown.hide()
-        recordingFrame.hide()
+        if framing { recordingFrame.hide() }
         staging = false
         afterCountdown = nil
         recorder.cancelPreparation()
@@ -578,7 +589,8 @@ final class AppModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] on in
                 guard let self else { return }
-                if on { self.recorder.prepare() } else if !self.prompter.isActive { self.recorder.close() }
+                // 只录声音不用摄像头：不去问摄像头的权限
+                if on, self.prefs.recordLayout.needsCamera { self.recorder.prepare() } else if !on, !self.prompter.isActive { self.recorder.close() }
             }
             .store(in: &cancellables)
         prompter.$phase
@@ -697,7 +709,8 @@ final class AppModel: ObservableObject {
         starting = true
         let begin = { [weak self] (composition: Composition?, screenShot: TakeRecorder.ScreenShot?) in
             guard let self else { return }
-            self.recorder.startRecording(title: document.title, composition: composition, shot: screenShot) { [weak self] in
+            self.recorder.startRecording(title: document.title, composition: composition, shot: screenShot,
+                                         audioOnly: shot == .audio) { [weak self] in
                 guard let self, self.starting else { return }
                 self.starting = false
                 // 录屏幕的话刚才已经倒数过了，提词不再倒数
@@ -723,7 +736,21 @@ final class AppModel: ObservableObject {
                 }
             }
         }
-        guard shot.needsScreen else { return begin(nil, nil) }
+        guard shot.needsScreen else {
+            // 只录人像：镜头先开，摄像头底下出一面小镜子，倒数 3 秒（看看离镜头多远、在不在中间）再录。
+            // 提词条先出来停在第一句；倒数的圆放在镜子下面，不挡脸。
+            guard shot == .camera else { return begin(nil, nil) }
+            let screen = RibbonGeometry.screen(for: prefs.display)
+            let ribbon = RibbonGeometry.make(screen: screen, size: prefs.size, left: prefs.ribbonLeft, right: prefs.ribbonRight)
+            guard recorder.prepareCamera(centerX: ribbon.frame.minX + ribbon.camera, top: ribbon.frame.minY) else {
+                return begin(nil, nil)
+            }
+            prompter.start(document, fromRaw: offset, held: true)
+            let mirror = recorder.mirror.frame ?? screen.frame
+            let below = CGRect(x: mirror.minX, y: mirror.minY - 178, width: mirror.width, height: 170)
+            startCountdown(in: below, on: screen, frame: false) { begin(nil, nil) }
+            return
+        }
         // 录屏幕：有幻灯片就先把窗口变成幻灯片，录的就是这一块；没有就录提词条那块屏幕（Eyeline 自己的窗口不录）。
         // 先摆好、人像先放上去，倒数 3 秒（可以挪人像）再真的开始录
         let stage = { [weak self] (region: CGRect, screen: NSScreen, keeping: [NSWindow]) in
@@ -1534,6 +1561,11 @@ final class AppModel: ObservableObject {
         if UserDefaults.standard.bool(forKey: "sidebarClickTest") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.sidebarClickTest() }
         }
+        // `-mirrorTest YES -fakeCamera YES -storeFolder /路径 -deckShot /路径/x.png`：只录人像时按播放，看镜子、倒数放在哪，
+        // 画出镜子（大、小），然后按 Esc 不录了。不开镜头，不录。
+        if UserDefaults.standard.bool(forKey: "mirrorTest") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.mirrorTest() }
+        }
         // `-recordTest /路径/x.pdf -takesFolder /路径 -fakeCamera YES -noAudio YES`：每种画面录几秒（不开镜头和麦克风）。
         if let path = UserDefaults.standard.string(forKey: "recordTest") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.recordTest(URL(fileURLWithPath: path)) }
@@ -1928,7 +1960,11 @@ extension AppModel {
         let stored = keys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
         prefs.mode = .steady
         prefs.countdown = false
-        let cases: [(layout: RecordLayout, slides: Bool)] = [(.both, true), (.screen, true), (.both, false)]
+        var cases: [(layout: RecordLayout, slides: Bool)] = [(.both, true), (.screen, true), (.both, false)]
+        // `-recordCases screen,both`：只试这几种（都用不带幻灯片的稿子）
+        if let only = UserDefaults.standard.string(forKey: "recordCases") {
+            cases = only.split(separator: ",").compactMap { RecordLayout(rawValue: String($0)) }.map { ($0, false) }
+        }
         var takes: [(String, URL?)] = []
         func name(_ index: Int) -> String {
             let item = cases[index]
@@ -2062,6 +2098,58 @@ extension AppModel {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { run(0) }
+    }
+
+    fileprivate func mirrorTest() {
+        let shotPath = UserDefaults.standard.string(forKey: "deckShot") ?? "/tmp/deck.png"
+        func file(_ suffix: String) -> URL { URL(fileURLWithPath: shotPath.replacingOccurrences(of: ".png", with: suffix + ".png")) }
+        func rect(_ r: CGRect?) -> String { r.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height))" } ?? "none" }
+        func draw(_ window: NSWindow?, to url: URL) {
+            guard let window, let layer = window.contentView?.layer else { return }
+            let scale: CGFloat = 2
+            let size = window.frame.size
+            guard let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            context.setFillColor(NSColor(white: 0.86, alpha: 1).cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale))
+            context.scaleBy(x: scale, y: scale)
+            layer.render(in: context)
+            if let image = context.makeImage() {
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+            }
+        }
+        // 测试和你开着的 Eyeline 共用一份设置：测完原样还原
+        let keys = ["recordTakes", "recordLayout", "countdown", "mode"]
+        let stored = keys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        let saved = (record: prefs.recordTakes, layout: prefs.recordLayout, mode: prefs.mode)
+        // 匀速：不开麦克风、不听
+        prefs.mode = .steady
+        newScript(text: "Just a few words to read while the camera is on.")
+        setShot(.camera)
+        play()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            Log.info("mirror test: counting down \(self.staging), recording \(self.recorder.isRecording), prompting \(self.prompter.isActive), ribbon \(rect(self.ribbon.windows.first?.frame)), mirror \(rect(self.recorder.mirror.frame)), countdown \(rect(self.countdown.frame)), screen \(rect(RibbonGeometry.screen(for: self.prefs.display).frame))")
+            draw(self.recorder.mirror.window, to: file("-mirror"))
+            self.pauseCountdown()
+            self.recorder.mirror.shrink()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            Log.info("mirror test: small mirror \(rect(self.recorder.mirror.frame))")
+            draw(self.recorder.mirror.window, to: file("-mirror-small"))
+            self.cancelCountdown()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
+            Log.info("mirror test: after Esc counting down \(self.staging), prompting \(self.prompter.isActive), mirror \(rect(self.recorder.mirror.frame)), recording \(self.recorder.isRecording), starting \(self.starting)")
+            self.prefs.recordTakes = saved.record
+            self.prefs.recordLayout = saved.layout
+            self.prefs.mode = saved.mode
+            for (key, value) in stored {
+                if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+            }
+            Log.info("mirror test: done")
+            NSApp.terminate(nil)
+        }
     }
 
     fileprivate func sidebarClickTest() {

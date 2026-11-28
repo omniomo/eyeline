@@ -105,7 +105,9 @@ final class Preferences: ObservableObject {
         countdown = has("countdown") ? defaults.bool(forKey: "countdown") : true
         adaptivePace = has("adaptivePace") ? defaults.bool(forKey: "adaptivePace") : true
         recordTakes = has("recordTakes") ? defaults.bool(forKey: "recordTakes") : true
-        recordLayout = RecordLayout(rawValue: defaults.string(forKey: "recordLayout") ?? "") ?? .both
+        // 以前选过竖屏人像（拿掉了）就算横的人像
+        let layout = defaults.string(forKey: "recordLayout") ?? ""
+        recordLayout = RecordLayout(rawValue: layout) ?? (layout == "portrait" ? .camera : .both)
         recordSlideOnly = has("recordSlideOnly") ? defaults.bool(forKey: "recordSlideOnly") : false
         bubbleX = has("bubbleX") ? min(1, max(0, defaults.double(forKey: "bubbleX"))) : 0.9
         bubbleY = has("bubbleY") ? min(1, max(0, defaults.double(forKey: "bubbleY"))) : 0.85

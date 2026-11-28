@@ -78,15 +78,17 @@ final class ScriptStore: ObservableObject {
         if changed { save(now: true) }
     }
 
-    /// 示例讲稿出过的各版（中英文；早先写的是按 Option 加空格），去掉空白来比，空行多一个少一个都算同一版。
+    /// 示例讲稿出过的各版（中英文；早先写的是按 Option 加空格，停顿写的是 ⏸），去掉空白来比，空行多一个少一个都算同一版。
     static let knownSamples: Set<String> = {
-        let older = [
+        let option = [
             sampleChinese.replacingOccurrences(of: "想停一下，按空格。想退回一句，按左方向键。",
                                                with: "想停一下，按 Option 加空格。想退回一句，按 Option 加左方向键。"),
             sampleEnglish.replacingOccurrences(of: "To pause, press Space. To go back a line, press the left arrow.",
                                                with: "To pause, press Option and Space. To go back a line, press Option and the left arrow."),
         ]
-        return Set(([sampleChinese, sampleEnglish] + older).map(squeezed))
+        let current = [sampleChinese, sampleEnglish]
+        let pauseSign = (current + option).map { $0.replacingOccurrences(of: "//", with: "\u{23F8}") }
+        return Set((current + option + pauseSign).map(squeezed))
     }()
 
     static func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace } }
@@ -183,7 +185,7 @@ final class ScriptStore: ObservableObject {
 
     按右下角的播放键，然后把下面这几句念出来。
     字会跟着你的声音往前走，你只要一直看着摄像头下面那一点。
-    在镜头里，你就是在看着屏幕前的人。⏸
+    在镜头里，你就是在看着屏幕前的人。//
     念错了也没关系，从这句的开头重新念，它会自己跳回来。
     想停一下，按空格。想退回一句，按左方向键。
     （括号里的字是写给自己看的，不用念。）
@@ -195,7 +197,7 @@ final class ScriptStore: ObservableObject {
 
     Press play in the corner, then read these lines out loud.
     The words move with your voice, so you can keep your eyes right under the camera.
-    On camera, you are looking straight at the person watching. ⏸
+    On camera, you are looking straight at the person watching. //
     If you trip over a line, just start it again from the top, and it jumps back with you.
     To pause, press Space. To go back a line, press the left arrow.
     (Words in brackets are notes for you. You don't read them.)

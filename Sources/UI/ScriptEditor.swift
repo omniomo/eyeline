@@ -279,6 +279,7 @@ final class PaperTextView: NSTextView {
         storage.beginEditing()
         storage.setAttributes(attributes, range: all)
         styleHeadings(in: all)
+        styleCuts(in: all)
         storage.endEditing()
         shownProgress = nil
     }
@@ -294,8 +295,17 @@ final class PaperTextView: NSTextView {
         storage.beginEditing()
         storage.setAttributes(attributes, range: span)
         styleHeadings(in: span)
+        styleCuts(in: span)
         storage.endEditing()
         typingAttributes = attributes
+    }
+
+    /// ~~划掉的话~~：画一道删除线、变灰，一眼看得出哪些可以跳过。
+    private func styleCuts(in range: NSRange) {
+        guard let storage = textStorage else { return }
+        for match in Script.strike.matches(in: storage.string, range: range) {
+            storage.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: Paper.nsGray], range: match.range)
+        }
     }
 
     private func styleHeadings(in range: NSRange) {

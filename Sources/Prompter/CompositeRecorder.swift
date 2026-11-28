@@ -17,10 +17,13 @@ enum RecordLayout: String, CaseIterable, Identifiable {
     case screen
     /// 屏幕 + 圆框人像。
     case both
+    /// 只录声音（麦克风，存成 .m4a）：录播客、配音、先练一遍。
+    case audio
+    // 竖屏人像（镜头裁成 9:16）试过又拿掉了：笔记本的镜头是横的，裁中间一条等于放大 1.78 倍，脸贴得太近、也糊。
 
     var id: String { rawValue }
-    var needsCamera: Bool { self != .screen }
-    var needsScreen: Bool { self != .camera }
+    var needsCamera: Bool { self == .camera || self == .both }
+    var needsScreen: Bool { self == .screen || self == .both }
 }
 
 /// 画面下面的背景：几团柔和的颜色晕在一起。none：没有背景，原样的画面。
@@ -237,13 +240,14 @@ final class CompositeRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDel
 
     // MARK: 镜头和麦克风
 
+    /// 镜头只给屏幕上的圆框预览，720p 就够。
     private func configureSession(camera: Bool, audio: Bool) {
         session.beginConfiguration()
         session.inputs.forEach { session.removeInput($0) }
         session.outputs.forEach { session.removeOutput($0) }
         if camera, let device = CompositeRecorder.camera(), let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
             session.addInput(input)
-            session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
+            session.sessionPreset = [AVCaptureSession.Preset.hd1280x720, .high].first { session.canSetSessionPreset($0) } ?? .high
         }
         if audio, let microphone = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: microphone),
            session.canAddInput(input) {

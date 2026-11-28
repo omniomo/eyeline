@@ -10,6 +10,21 @@ final class ScriptTests: XCTestCase {
         XCTAssertFalse(script.display.hasPrefix("9"))
     }
 
+    func testEasyMarks() {
+        // 停顿：// 和输入法打出来的 ／／、、、；网址里的 :// 不算
+        let script = Script(text: "先说这个，// 再说那个、、最后／／一个。网址 https://ooooomo.com")
+        XCTAssertEqual(script.pauses.values.reduce(0, +), 3)
+        XCTAssertEqual(script.display.components(separatedBy: "//").count, 2)      // 只剩网址里那个
+        XCTAssertTrue(script.display.contains("https://ooooomo.com"))
+        // 划掉的：照样念、去掉 ~~；跳过时整段不要
+        let text = "要说的。~~这句可以删。~~还要说的。\n～～整行都可以删～～"
+        XCTAssertEqual(Script(text: text).tokens.map(\.unit.key).joined(), "要说的这句可以删还要说的整行都可以删")
+        XCTAssertFalse(Script(text: text).display.contains("~"))
+        let skipped = Script(text: text, skipCuts: true)
+        XCTAssertEqual(skipped.tokens.map(\.unit.key).joined(), "要说的还要说的")
+        XCTAssertFalse(skipped.display.contains("整行"))
+    }
+
     func testBracketsHeadingsTablesAndCuts() {
         let text = """
         ### 开头
