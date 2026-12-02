@@ -4,7 +4,37 @@
     "CFBundleDisplayName": {
       "extractionState": "manual",
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline"
+          }
+        },
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline"
+          }
+        },
+        "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "Eyeline"
@@ -15,56 +45,11 @@
             "state": "translated",
             "value": "Eyeline"
           }
-        }
-      }
-    },
-    "NSMicrophoneUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eyeline listens while you read, so the script moves with your voice."
-          }
         },
-        "zh-Hans": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你念稿的时候，Eyeline 需要听着，字才能跟着你的声音走。"
-          }
-        }
-      }
-    },
-    "NSSpeechRecognitionUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eyeline recognizes the words you say to know where you are in the script. When your Mac supports it, this happens on your Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eyeline 要认出你念的字，才知道你念到了稿子的哪里。Mac 支持的话，识别只在你的 Mac 上进行。"
-          }
-        }
-      }
-    },
-    "NSCameraUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eyeline records a take with your camera while you read, so you can check your eye contact."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "念稿的时候，Eyeline 用摄像头录下来，让你回看眼神是不是对着镜头。"
+            "value": "Eyeline"
           }
         }
       }
@@ -72,16 +57,211 @@
     "NSAppleEventsUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline folgt deinen Folien in Keynote oder PowerPoint und springt zum Text der aktuellen Folie."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Eyeline follows your slides in Keynote or PowerPoint, so the script jumps to the slide you are on."
           }
         },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline sigue tus diapositivas en Keynote o PowerPoint para saltar al texto de la diapositiva actual."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline suit tes diapos dans Keynote ou PowerPoint, pour passer au texte de la diapo en cours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keynote や PowerPoint のスライドに合わせて、今話しているスライドの原稿に移動します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keynote나 PowerPoint 슬라이드를 따라가며 지금 발표 중인 슬라이드의 대본으로 넘어가요."
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "Eyeline 跟着 Keynote 或 PowerPoint 翻页，把提词条跳到你正在讲的那一页。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline 跟著 Keynote 或 PowerPoint 翻頁，把提詞條跳到你正在講的那一頁。"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline nimmt mit deiner Kamera auf, während du liest, damit du deinen Blickkontakt prüfen kannst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline records a take with your camera while you read, so you can check your eye contact."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline graba una toma con tu cámara mientras lees para que compruebes si miras a cámara."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline enregistre une prise avec ta caméra pendant que tu lis, pour que tu vérifies ton regard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読んでいる間にカメラで収録して、視線がカメラに向いているか確かめられるようにします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽는 동안 카메라로 녹화해서 시선이 카메라를 향했는지 확인할 수 있어요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "念稿的时候，Eyeline 用摄像头录下来，让你回看眼神是不是对着镜头。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "念稿的時候，Eyeline 用相機錄下來，讓你回看眼神有沒有對著鏡頭。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline hört zu, während du liest, damit das Skript deiner Stimme folgt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline listens while you read, so the script moves with your voice."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline te escucha mientras lees para que el guion avance con tu voz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline t’écoute pendant que tu lis, pour que le script avance avec ta voix."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原稿を読んでいる間、Eyeline が声を聞いて、文字を声に合わせて進めます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대본을 읽는 동안 Eyeline이 목소리를 듣고 글자를 목소리에 맞춰 넘겨요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你念稿的时候，Eyeline 需要听着，字才能跟着你的声音走。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你念稿的時候，Eyeline 需要聽著，字才能跟著你的聲音走。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline erkennt die Wörter, die du sagst, um zu wissen, wo du im Skript bist. Wenn dein Mac es unterstützt, passiert das nur auf deinem Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline recognizes the words you say to know where you are in the script. When your Mac supports it, this happens on your Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline reconoce las palabras que dices para saber por dónde vas en el guion. Si tu Mac lo admite, ocurre solo en tu Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline reconnaît les mots que tu dis pour savoir où tu en es dans le script. Si ton Mac le permet, tout se passe sur ton Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話した言葉を認識して、原稿のどこを読んでいるかを判断します。Mac が対応していれば、認識は Mac の中だけで行われます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "말한 단어를 알아들어야 대본의 어디를 읽고 있는지 알 수 있어요. Mac이 지원하면 인식은 Mac 안에서만 이뤄져요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline 要认出你念的字，才知道你念到了稿子的哪里。Mac 支持的话，识别只在你的 Mac 上进行。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyeline 要聽出你念的字，才知道你念到講稿的哪裡。Mac 支援的話，辨識只在你的 Mac 上進行。"
           }
         }
       }

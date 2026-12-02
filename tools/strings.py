@@ -1,5 +1,11 @@
-"""生成 Localizable.xcstrings：界面写英文，这里给出简体中文。加了新文案就在这里补一行。"""
-import json, sys
+"""生成 Localizable.xcstrings 和 InfoPlist.xcstrings。
+
+界面写英文。和 OMO 别的 App（Doddle、Rerun）一样有八种语言：英文、简体中文、繁體中文（台湾用语）、日本語、한국어、
+Français、Deutsch、Español。简体中文在下面的 ZH 里，别的语言在 tools/strings/<语言>.json（按英文原句查）。
+加了新文案：ZH 补一行，六个 json 各补一行；少了哪一句、占位符（%lld、%@）对不上，这里会停下来说是哪句。
+语气照 OMO 的惯例：法语 tu、德语 du、西班牙语 tú，韩语用 해요，繁体中文用台湾的说法；引号用各自语言的
+（中文日文「」，法语西语 « »，德语 „“，韩语不加）。"""
+import json, os, re, sys
 
 ZH = {
     "Duplicate": "创建副本",
@@ -221,14 +227,90 @@ ZH = {
     "Microphone is off": "麦克风未授权",
     "Screen only": "只录屏幕",
     "With camera bubble": "带上人像",
+    "Korean": "韩语",
+    "French": "法语",
+    "German": "德语",
+    "Spanish": "西班牙语",
+    "Portuguese": "葡萄牙语",
 }
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+LANGS = ["zh-Hant", "ja", "ko", "fr", "de", "es"]
+
+def placeholders(text):
+    """格式占位符，不管位置编号：%lld、%@ 各几个。"""
+    return sorted(re.sub(r"%\d+\$", "%", m) for m in re.findall(r"%(?:\d+\$)?(?:lld|ld|d|@)", text))
+
+def load(lang):
+    table = json.load(open(os.path.join(HERE, "strings", f"{lang}.json"), encoding="utf-8"))
+    problems = [f"缺：{k!r}" for k in ZH if k not in table] + [f"多出：{k!r}" for k in table if k not in ZH]
+    problems += [f"占位符对不上：{k!r} → {v!r}" for k, v in table.items() if k in ZH and placeholders(k) != placeholders(v)]
+    if problems:
+        sys.exit(f"tools/strings/{lang}.json\n  " + "\n  ".join(problems))
+    return table
+
+def unit(value):
+    return {"stringUnit": {"state": "translated", "value": value}}
+
+tables = {"zh-Hans": ZH, **{lang: load(lang) for lang in LANGS}}
+for key, zh in ZH.items():
+    if placeholders(key) != placeholders(zh):
+        sys.exit(f"ZH 占位符对不上：{key!r} → {zh!r}")
+
 catalog = {"sourceLanguage": "en", "strings": {}, "version": "1.0"}
-for key, zh in sorted(ZH.items()):
-    catalog["strings"][key] = {
-        "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": zh}}}
-    }
+for key in sorted(ZH):
+    catalog["strings"][key] = {"localizations": {lang: unit(table[key]) for lang, table in tables.items()}}
 out = sys.argv[1] if len(sys.argv) > 1 else "Sources/Resources/Localizable.xcstrings"
 with open(out, "w", encoding="utf-8") as f:
     json.dump(catalog, f, ensure_ascii=False, indent=2, sort_keys=True)
-print(len(ZH), "strings")
+
+# 系统弹的权限说明（Info.plist 里的那几句），也是八种语言。
+INFO = {
+    "CFBundleDisplayName": {lang: "Eyeline" for lang in ["en", "zh-Hans"] + LANGS},
+    "NSMicrophoneUsageDescription": {
+        "en": "Eyeline listens while you read, so the script moves with your voice.",
+        "zh-Hans": "你念稿的时候，Eyeline 需要听着，字才能跟着你的声音走。",
+        "zh-Hant": "你念稿的時候，Eyeline 需要聽著，字才能跟著你的聲音走。",
+        "ja": "原稿を読んでいる間、Eyeline が声を聞いて、文字を声に合わせて進めます。",
+        "ko": "대본을 읽는 동안 Eyeline이 목소리를 듣고 글자를 목소리에 맞춰 넘겨요.",
+        "fr": "Eyeline t’écoute pendant que tu lis, pour que le script avance avec ta voix.",
+        "de": "Eyeline hört zu, während du liest, damit das Skript deiner Stimme folgt.",
+        "es": "Eyeline te escucha mientras lees para que el guion avance con tu voz.",
+    },
+    "NSSpeechRecognitionUsageDescription": {
+        "en": "Eyeline recognizes the words you say to know where you are in the script. When your Mac supports it, this happens on your Mac.",
+        "zh-Hans": "Eyeline 要认出你念的字，才知道你念到了稿子的哪里。Mac 支持的话，识别只在你的 Mac 上进行。",
+        "zh-Hant": "Eyeline 要聽出你念的字，才知道你念到講稿的哪裡。Mac 支援的話，辨識只在你的 Mac 上進行。",
+        "ja": "話した言葉を認識して、原稿のどこを読んでいるかを判断します。Mac が対応していれば、認識は Mac の中だけで行われます。",
+        "ko": "말한 단어를 알아들어야 대본의 어디를 읽고 있는지 알 수 있어요. Mac이 지원하면 인식은 Mac 안에서만 이뤄져요.",
+        "fr": "Eyeline reconnaît les mots que tu dis pour savoir où tu en es dans le script. Si ton Mac le permet, tout se passe sur ton Mac.",
+        "de": "Eyeline erkennt die Wörter, die du sagst, um zu wissen, wo du im Skript bist. Wenn dein Mac es unterstützt, passiert das nur auf deinem Mac.",
+        "es": "Eyeline reconoce las palabras que dices para saber por dónde vas en el guion. Si tu Mac lo admite, ocurre solo en tu Mac.",
+    },
+    "NSCameraUsageDescription": {
+        "en": "Eyeline records a take with your camera while you read, so you can check your eye contact.",
+        "zh-Hans": "念稿的时候，Eyeline 用摄像头录下来，让你回看眼神是不是对着镜头。",
+        "zh-Hant": "念稿的時候，Eyeline 用相機錄下來，讓你回看眼神有沒有對著鏡頭。",
+        "ja": "読んでいる間にカメラで収録して、視線がカメラに向いているか確かめられるようにします。",
+        "ko": "읽는 동안 카메라로 녹화해서 시선이 카메라를 향했는지 확인할 수 있어요.",
+        "fr": "Eyeline enregistre une prise avec ta caméra pendant que tu lis, pour que tu vérifies ton regard.",
+        "de": "Eyeline nimmt mit deiner Kamera auf, während du liest, damit du deinen Blickkontakt prüfen kannst.",
+        "es": "Eyeline graba una toma con tu cámara mientras lees para que compruebes si miras a cámara.",
+    },
+    "NSAppleEventsUsageDescription": {
+        "en": "Eyeline follows your slides in Keynote or PowerPoint, so the script jumps to the slide you are on.",
+        "zh-Hans": "Eyeline 跟着 Keynote 或 PowerPoint 翻页，把提词条跳到你正在讲的那一页。",
+        "zh-Hant": "Eyeline 跟著 Keynote 或 PowerPoint 翻頁，把提詞條跳到你正在講的那一頁。",
+        "ja": "Keynote や PowerPoint のスライドに合わせて、今話しているスライドの原稿に移動します。",
+        "ko": "Keynote나 PowerPoint 슬라이드를 따라가며 지금 발표 중인 슬라이드의 대본으로 넘어가요.",
+        "fr": "Eyeline suit tes diapos dans Keynote ou PowerPoint, pour passer au texte de la diapo en cours.",
+        "de": "Eyeline folgt deinen Folien in Keynote oder PowerPoint und springt zum Text der aktuellen Folie.",
+        "es": "Eyeline sigue tus diapositivas en Keynote o PowerPoint para saltar al texto de la diapositiva actual.",
+    },
+}
+info = {"sourceLanguage": "en", "strings": {key: {"extractionState": "manual", "localizations": {lang: unit(v) for lang, v in values.items()}}
+                                            for key, values in INFO.items()}, "version": "1.0"}
+if len(sys.argv) <= 1:
+    with open("Sources/Resources/InfoPlist.xcstrings", "w", encoding="utf-8") as f:
+        json.dump(info, f, ensure_ascii=False, indent=2, sort_keys=True)
+print(len(ZH), "strings,", len(tables), "languages")

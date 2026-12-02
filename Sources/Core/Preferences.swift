@@ -16,20 +16,33 @@ enum PromptMode: String, CaseIterable, Identifiable {
     var listens: Bool { self == .follow || self == .pace }
 }
 
-/// 识别用的语言。
+/// 识别用的语言。自动：看稿子是哪种语言（谚文是韩语，有假名是日语，汉字分简繁，拉丁字母的看是英法德西葡哪种）；
+/// 还没有稿子就按界面的语言。
 enum SpeechLanguage: String, CaseIterable, Identifiable {
-    case automatic, mandarin, taiwanese, cantonese, english, japanese
+    case automatic, mandarin, taiwanese, cantonese, english, japanese, korean, french, german, spanish, portuguese
     var id: String { rawValue }
 
     func locale(for script: Script?) -> Locale {
         switch self {
-        case .automatic: return Locale(identifier: (script?.isCJK ?? true) ? "zh-CN" : "en-US")
+        case .automatic: return Locale(identifier: script.flatMap { ScriptLanguage.guess($0) } ?? SpeechLanguage.forInterface)
         case .mandarin: return Locale(identifier: "zh-CN")
         case .taiwanese: return Locale(identifier: "zh-TW")
         case .cantonese: return Locale(identifier: "zh-HK")
         case .english: return Locale(identifier: "en-US")
         case .japanese: return Locale(identifier: "ja-JP")
+        case .korean: return Locale(identifier: "ko-KR")
+        case .french: return Locale(identifier: "fr-FR")
+        case .german: return Locale(identifier: "de-DE")
+        case .spanish: return Locale(identifier: "es-ES")
+        case .portuguese: return Locale(identifier: "pt-BR")
         }
+    }
+
+    /// 界面是哪种语言，就先按哪种听。
+    static var forInterface: String {
+        let code = Bundle.main.preferredLocalizations.first ?? "en"
+        return ["zh-Hans": "zh-CN", "zh-Hant": "zh-TW", "ja": "ja-JP", "ko": "ko-KR",
+                "fr": "fr-FR", "de": "de-DE", "es": "es-ES"][code] ?? "en-US"
     }
 }
 

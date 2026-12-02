@@ -6,6 +6,8 @@ struct SettingsView: View {
     var openShortcuts: () -> Void = {}
     var onRibbonChange: () -> Void = {}
     @State private var appLanguage = AppLanguage.current
+    /// 界面语言的下拉开着。
+    @State private var interfaceMenu = false
     /// 识别语言的下拉开着。
     @State private var languageMenu = false
     /// 登录时打开：读系统里的真实状态（默认没加进登录项）。
@@ -16,12 +18,9 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             SettingsSection(title: nil) {
                 SettingsRow(String(localized: "Interface language")) {
-                    Segmented(selection: $appLanguage, options: [
-                        (AppLanguage.system, String(localized: "Follow System")),
-                        (AppLanguage.english, "English"),
-                        (AppLanguage.chinese, "简体中文"),
-                    ])
+                    Dropdown(selection: $appLanguage, options: AppLanguage.all.map { ($0, $0.title) }, open: $interfaceMenu)
                 }
+                .zIndex(1)
                 SettingsRow(String(localized: "Open at login")) {
                     Switch(isOn: $openAtLogin)
                 }
@@ -32,6 +31,8 @@ struct SettingsView: View {
                     PillButton(title: String(localized: "Show")) { openShortcuts() }
                 }
             }
+            // 界面语言的下拉往下展开，盖在下面几块上面
+            .zIndex(2)
 
             SettingsSection(title: String(localized: "Ribbon")) {
                 SettingsRow(String(localized: "Size")) {
@@ -57,6 +58,11 @@ struct SettingsView: View {
                         (SpeechLanguage.cantonese, String(localized: "Cantonese")),
                         (SpeechLanguage.english, String(localized: "English")),
                         (SpeechLanguage.japanese, String(localized: "Japanese")),
+                        (SpeechLanguage.korean, String(localized: "Korean")),
+                        (SpeechLanguage.french, String(localized: "French")),
+                        (SpeechLanguage.german, String(localized: "German")),
+                        (SpeechLanguage.spanish, String(localized: "Spanish")),
+                        (SpeechLanguage.portuguese, String(localized: "Portuguese")),
                     ], open: $languageMenu)
                 }
                 .zIndex(1)
@@ -88,7 +94,14 @@ struct SettingsView: View {
             // 下拉开着：点空白处收起
             Color.white.opacity(0.001)
                 .contentShape(Rectangle())
-                .onTapGesture { if languageMenu { withAnimation(.omoOut(0.2)) { languageMenu = false } } }
+                .onTapGesture {
+                    if languageMenu || interfaceMenu {
+                        withAnimation(.omoOut(0.2)) {
+                            languageMenu = false
+                            interfaceMenu = false
+                        }
+                    }
+                }
         }
         .onChangeOf(openAtLogin) { _, on in
             guard on != LoginItem.isOn else { return }
@@ -161,25 +174,42 @@ private struct SettingsRow<Control: View>: View {
     }
 }
 
-/// 界面用什么语言：跟系统，或者固定英文 / 简体中文（写进这个 app 自己的 AppleLanguages；换了就自己重新打开一次）。
-enum AppLanguage: String, Hashable {
-    case system, english = "en", chinese = "zh-Hans"
+/// 界面用什么语言：跟系统，或者固定一种（写进这个 app 自己的 AppleLanguages；换了就自己重新打开一次）。
+/// 和 OMO 别的 App（Doddle、Rerun）一样的八种，文案在 tools/strings.py。
+struct AppLanguage: Hashable {
+    /// nil：跟随系统。
+    let code: String?
 
-    /// 设置里现在选的。
+    static let system = AppLanguage(code: nil)
+    /// 设置里排的顺序。
+    static let codes = ["en", "zh-Hans", "zh-Hant", "ja", "ko", "fr", "de", "es"]
+    /// 每种语言用它自己的写法（不翻译）。
+    static let nativeNames: [String: String] = [
+        "en": "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", "ja": "日本語",
+        "ko": "한국어", "fr": "Français", "de": "Deutsch", "es": "Español",
+    ]
+    static var all: [AppLanguage] { [.system] + codes.map { AppLanguage(code: $0) } }
+
+    var title: String { code.flatMap { AppLanguage.nativeNames[$0] } ?? String(localized: "Follow System") }
+
+    /// 设置里现在选的（以前写进去的 zh-Hans、en 也认得）。
     static var current: AppLanguage {
         guard let codes = UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?["AppleLanguages"] as? [String],
-              let first = codes.first else { return .system }
-        return first.hasPrefix("zh") ? .chinese : first.hasPrefix("en") ? .english : .system
+              let first = codes.first, AppLanguage.codes.contains(first) else { return .system }
+        return AppLanguage(code: first)
     }
 
     /// 这次打开时用的（换了以后要重新打开）。
     static let launched = AppLanguage.current
 
+    /// 界面现在实际用的那一种（跟随系统时是系统语言里我们有的第一种）。
+    static var effective: String { Bundle.main.preferredLocalizations.first ?? "en" }
+
     func apply() {
-        if self == .system {
-            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        if let code {
+            UserDefaults.standard.set([code], forKey: "AppleLanguages")
         } else {
-            UserDefaults.standard.set([rawValue], forKey: "AppleLanguages")
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
         }
     }
 
