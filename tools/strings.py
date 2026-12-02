@@ -43,8 +43,6 @@ ZH = {
     "While prompting": "提词时",
     "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "提词条显示期间，以下快捷键在所有 App 中均可使用；提词条关闭后即恢复。",
     "Prompt": "提词",
-    "Start from ▶": "从 ▶ 处开始",
-    "Start from the Beginning": "从头开始",
     "Bigger": "增大字号",
     "Smaller": "减小字号",
     "Microphone is off — scrolling steadily": "麦克风未开启，已改为匀速滚动",
@@ -66,7 +64,6 @@ ZH = {
     "Stop  ⌥Esc": "停止  ⌥Esc",
     "Start  ⌘↩": "开始  ⌘↩",
     "Start": "开始",
-    "From the blue dot to the end, at your speed": "按当前速度，从蓝点处读到结尾的预计时长",
     "Slower  ⌥↓": "减速  ⌥↓",
     "Faster  ⌥↑": "加速  ⌥↑",
     "Allow the microphone in System Settings": "请在系统设置中允许使用麦克风",
@@ -124,7 +121,6 @@ ZH = {
     "Next slide's lines": "下一页台词",
     "On an empty line: next slide": "在空行处：下一页",
     "Start or stop": "开始 / 停止",
-    "Start from the top": "从头开始",
     "How the words move": "滚动方式",
     "Bigger ribbon text": "增大提词条字号",
     "Smaller ribbon text": "减小提词条字号",
@@ -232,6 +228,11 @@ ZH = {
     "German": "德语",
     "Spanish": "西班牙语",
     "Portuguese": "葡萄牙语",
+    "About how long it takes to read, at your speed": "按当前速度，念完大约要多久",
+    "Back to the Beginning": "回到开头",
+    "Play from slide %lld": "从第 %lld 页开始",
+    "Play from “%@”": "从「%@」开始",
+    "Start Here": "从这里开始",
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))

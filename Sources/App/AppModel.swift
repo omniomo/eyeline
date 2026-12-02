@@ -22,8 +22,8 @@ final class AppModel: ObservableObject {
     @Published var selection: UUID? {
         didSet {
             guard selection != oldValue, document != nil else { return }
-            // 打开一份稿子：光标和 ▶ 都在最上面，从头开始。上次停在哪不记着（记着反而让人摸不着头脑）；
-            // 刚停下时 ▶ 会留在停下的那一句（见 prompter.onStop），想接着念就接着念。
+            // 打开一份稿子：光标在最上面，从头开始。上次停在哪不记着（记着反而让人摸不着头脑）
+            pin = nil
             focus(textStart)
             loadDeck()
         }
@@ -447,6 +447,11 @@ final class AppModel: ObservableObject {
             // 收起来的窗口：录好了会跟着回放出来；没录成的话这里拿回来
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.bringBackWindow() }
             self.store.setResume(id, offset)
+            // 下次按播放又从头（自己放的开始位置拿掉）；光标留在停下的那一句，要改哪好改
+            if self.pin != nil {
+                self.objectWillChange.send()
+                self.pin = nil
+            }
             guard id == self.selection else { return }
             self.focus(offset)
             // 分镜表：光标放进停下时那一页（不然还留在之前那一行，幻灯片会被它翻回去）
@@ -687,15 +692,7 @@ final class AppModel: ObservableObject {
             }
         }
         recorder.dismiss()
-        var offset = fromBeginning ? 0 : playStart
-        // 配了幻灯片：光标停在某一页的话末尾（刚导入、刚粘贴完、点进那一行时都会这样），这一页就没得念了，
-        // 一开始就停在页末等翻页。这时从这一页开头念。停在一页中间（上次念到这里）照旧接着念。
-        if showsStoryboard, !fromBeginning {
-            let page = paged.number(at: offset)
-            let start = paged.start(ofPage: page)
-            let length = (paged.text(ofPage: page) as NSString).length
-            if length > 0, offset >= start + length { offset = start }
-        }
+        let offset = fromBeginning ? 0 : startOffset
         guard let shot, canPlay else {
             prompter.start(document, fromRaw: offset)
             return
@@ -789,28 +786,138 @@ final class AppModel: ObservableObject {
 
     var canPlay: Bool { !currentScript.isEmpty }
 
-    /// 按播放从原文哪里开始：光标所在那一句的开头，不从半句话开始。编辑器左边的 ▶ 标在这里。
-    /// 从第一句开始就是「从头开始」：▶ 标在第一行字上（哪怕是不念的 # 标题；开头的空行跳过），
-    /// 不会一会儿在标题那行、一会儿在正文第一行。
-    var playStart: Int {
-        let top = textStart
-        guard cursor > top else { return top }
-        let script = currentScript
-        var token = script.token(atRaw: cursor)
-        // 光标在一行字的末尾（或者这一行字后面的空白里）：算这一行，不是下一行。
-        // 不然在上面新加一行、光标停在行尾，▶ 就跳到下面那行去了。
-        if token > 0, token <= script.count {
-            let previous = script.tokens[token - 1].raw
-            let end = previous.location + previous.length
-            let text = script.text as NSString
-            if cursor >= end, cursor <= text.length,
-               !text.substring(with: NSRange(location: end, length: cursor - end)).contains(where: \.isNewline) {
-                token -= 1
-            }
+    // MARK: 从哪开始
+    //
+    // 默认从头。光标在哪不管：光标是改字用的，一直在动，跟着它走的话改完最后一句一按播放就从最后一句念了。
+    // 想从中间开始得自己放：编辑器左边空白里点一下那一行（浮出一个淡淡的 ▶），分镜表里点页码。
+    // 放了以后编辑器左边一个蓝色的 ▶，播放键往左展开写上从哪开始，旁边一个 ⏮ 拿掉。
+    // 停下、换稿子都回到从头。
+
+    /// 自己放的开始位置：原文位置，记着那时的原文和是哪份稿子（改了字跟着挪，见 pinnedStart）。nil：从头。
+    private struct Pin {
+        var offset: Int
+        var text: String
+        var id: UUID
+    }
+    private var pin: Pin?
+
+    /// 放好的开始位置（原文，对到那一句的开头）；没放、或者放在第一句，就是 nil：从头开始。
+    var pinnedStart: Int? {
+        guard var current = pin, let document, current.id == document.id else { return nil }
+        // 放好以后又改了字：前面改的，跟着挪；改到它身上的，放到改动开头那一句
+        if current.text != document.text {
+            current.offset = Script.rebase(current.offset, from: current.text, to: document.text)
+            current.text = document.text
+            pin = current
         }
-        guard token < script.count, !script.sentences.isEmpty else { return top }
+        return sentenceStart(at: current.offset)
+    }
+
+    /// 原文 offset 处（或者后面第一个要念的词）那一句的开头；是第一句、或者后面没有要念的字了：nil。
+    private func sentenceStart(at offset: Int) -> Int? {
+        let script = currentScript
+        let token = script.token(atRaw: offset)
+        guard token < script.count else { return nil }
         let first = script.sentences[script.sentence(ofToken: token)].firstToken
-        return first == 0 ? top : script.rawOffset(ofToken: first)
+        return first == 0 ? nil : script.rawOffset(ofToken: first)
+    }
+
+    /// 放开始位置（nil、或者放在第一句：拿掉，从头开始）。提词时不动。
+    func pinStart(_ offset: Int?) {
+        guard let document, !promptingSelection else { return }
+        objectWillChange.send()
+        if let offset, sentenceStart(at: offset) != nil {
+            pin = Pin(offset: offset, text: document.text, id: document.id)
+        } else {
+            pin = nil
+        }
+    }
+
+    /// 分镜表里点了第 n 页的页码：从这一页开始；已经是从这页开始的，再点一下拿掉。
+    func pinPage(_ n: Int) {
+        if pinnedPage == n {
+            pinStart(nil)
+        } else {
+            pinStart(n <= 1 ? nil : paged.start(ofPage: n))
+        }
+    }
+
+    /// 分镜表：放在了第几页（没放是 nil）。
+    var pinnedPage: Int? {
+        guard showsStoryboard, let start = pinnedStart else { return nil }
+        return paged.number(at: start)
+    }
+
+    /// 编辑器左边空白里，对着显示出来的一行（原文 lineStart..<lineEnd）：点下去 ▶ 会放到哪。
+    /// 这一行里有一句话的开头：放在那（第一个）。一句话从上一行接下来的：放在这句的开头。
+    /// 只有不念的字（# 标题、括号里的话）：放在下面那一句。空行、后面没有要念的字了：nil。
+    func startTarget(from lineStart: Int, to lineEnd: Int) -> Int? {
+        let script = currentScript
+        var token = script.token(atRaw: lineStart)
+        guard token < script.count else { return nil }
+        guard script.tokens[token].raw.location < lineEnd else {
+            let text = (document?.text ?? "") as NSString
+            guard lineEnd <= text.length,
+                  !text.substring(with: NSRange(location: lineStart, length: lineEnd - lineStart))
+                    .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return script.rawOffset(ofToken: script.sentences[script.sentence(ofToken: token)].firstToken)
+        }
+        let first = token
+        var target = script.sentences[script.sentence(ofToken: first)].firstToken
+        while token < script.count, script.tokens[token].raw.location < lineEnd {
+            if script.sentences[script.tokens[token].sentence].firstToken == token {
+                target = token
+                break
+            }
+            token += 1
+        }
+        return script.rawOffset(ofToken: target)
+    }
+
+    /// 第一句话在原文哪（没放开始位置时，编辑器左边的 ▶ 标在这）；没有要念的字是 nil。
+    var firstSentenceStart: Int? {
+        let script = currentScript
+        return script.isEmpty ? nil : script.rawOffset(ofToken: 0)
+    }
+
+    /// 按播放从原文哪里开始：放好的地方，没放就是从头（第一行字，开头的空行跳过）。
+    var startOffset: Int { pinnedStart ?? textStart }
+
+    /// 播放键上说的：按播放会从哪开始。
+    enum StartPoint: Equatable {
+        /// 从头。
+        case top
+        /// 分镜表：从第几页开头。
+        case slide(Int)
+        /// 从这一句（提词条上的样子，太长的截短）。
+        case line(String)
+
+        /// 一句话截短（写在播放键上）：中文、日文这些八个字，英文这些十八个字母左右。
+        /// 后半截里有逗号就断在逗号（「各位两脚兽…」），不然英文退回到上一个空格，不在词中间断开。
+        static func excerpt(_ sentence: String, cjk: Bool) -> String {
+            let limit = cjk ? 8 : 18
+            let marks = CharacterSet(charactersIn: "，,、：:；;—")
+            let trimmed = sentence.trimmingCharacters(in: .whitespacesAndNewlines.union(marks))
+            guard trimmed.count > limit + 1 else { return trimmed }
+            var cut = String(trimmed.prefix(limit))
+            let isMark = { (c: Character) in c.unicodeScalars.allSatisfy { marks.contains($0) } }
+            if let comma = cut.lastIndex(where: isMark), cut.distance(from: cut.startIndex, to: comma) >= limit / 2 {
+                cut = String(cut[..<comma])
+            } else if !cjk, let space = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: space) >= limit / 2 {
+                cut = String(cut[..<space])
+            }
+            return cut.trimmingCharacters(in: .whitespaces.union(marks)) + "…"
+        }
+    }
+
+    /// 没有能念的字、正在提词（或者正要开始）、在回放：不说。
+    var startPoint: StartPoint? {
+        guard document != nil, !prompter.isActive, !starting, !staging, recorder.take == nil else { return nil }
+        let script = currentScript
+        guard !script.isEmpty else { return nil }
+        guard let start = pinnedStart else { return .top }
+        if let page = pinnedPage { return .slide(page) }
+        return .line(StartPoint.excerpt(script.sentenceText(ofToken: script.token(atRaw: start)), cjk: script.isCJK))
     }
 
     /// 稿子里第一个字（开头的空行不算）：「从头开始」时 ▶ 和光标都在这一行，不停在空行上。
@@ -1419,6 +1526,20 @@ final class AppModel: ObservableObject {
             let index = UserDefaults.standard.integer(forKey: "autostartIndex")
             if let document = store.documents[safe: index] { selection = document.id }
         }
+        // `-caretAt 90`：打开后把光标放到原文第 90 个字（看光标那一行左边浮出来的淡 ▶）。
+        if UserDefaults.standard.object(forKey: "caretAt") != nil {
+            let offset = UserDefaults.standard.integer(forKey: "caretAt")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.focus(offset) }
+        }
+        // `-startAt 120`：打开后把开始位置放到原文第 120 个字那一句（看播放键上的字、编辑器左边的 ▶）。
+        if UserDefaults.standard.object(forKey: "startAt") != nil {
+            let offset = UserDefaults.standard.integer(forKey: "startAt")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.pinStart(offset) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                guard let self else { return }
+                Log.info("start test: asked \(offset), cursor \(self.cursor), start \(self.startOffset), \(String(describing: self.startPoint))")
+            }
+        }
         // `-windowShot /路径/window.png`：3 秒后把主窗口画成图片（看界面用）。
         if let shot = UserDefaults.standard.string(forKey: "windowShot") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
@@ -1556,6 +1677,12 @@ final class AppModel: ObservableObject {
                 DispatchQueue.main.async { NSApp.terminate(nil) }
             }
             return
+        }
+        // `-marginClickTest 36`：鼠标移到编辑器左边空白、对着原文第 36 个字那一行（造事件，不动你的鼠标），画一张；
+        // 点一下放 ▶，画一张；再点一下拿掉。看 ▶ 放没放对、播放键上写了什么。
+        if UserDefaults.standard.object(forKey: "marginClickTest") != nil {
+            let offset = UserDefaults.standard.integer(forKey: "marginClickTest")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.marginClickTest(at: offset) }
         }
         // `-sidebarClickTest YES`：在左边列表里真的点一下（造鼠标事件，不动你的鼠标），看能不能切过去；再双击，看是不是改名。
         if UserDefaults.standard.bool(forKey: "sidebarClickTest") {
@@ -2148,6 +2275,43 @@ extension AppModel {
                 if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
             }
             Log.info("mirror test: done")
+            NSApp.terminate(nil)
+        }
+    }
+
+    fileprivate func marginClickTest(at offset: Int) {
+        NSApp.activate(ignoringOtherApps: true)
+        guard let window = mainWindow, let text = window.contentView?.firstDescendant(of: PaperTextView.self),
+              let layoutManager = text.layoutManager else {
+            Log.info("margin test: no editor")
+            return
+        }
+        window.makeKeyAndOrderFront(nil)
+        let glyph = layoutManager.glyphIndexForCharacter(at: offset)
+        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let point = text.convert(NSPoint(x: text.textContainerOrigin.x - 16, y: line.midY + text.textContainerOrigin.y), to: nil)
+        let shot = UserDefaults.standard.string(forKey: "windowShot") ?? "/tmp/margin.png"
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+        }
+        func click() {
+            guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else { return }
+            NSApp.postEvent(up, atStart: false)
+            window.sendEvent(down)
+        }
+        if let moved = event(.mouseMoved) { text.mouseMoved(with: moved) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            self.shootWindow(to: URL(fileURLWithPath: shot.replacingOccurrences(of: ".png", with: "-hover.png")))
+            click()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            Log.info("margin test: clicked line of \(offset) → pinned \(self.pinnedStart.map(String.init) ?? "none"), \(String(describing: self.startPoint)), caret \(text.selectedRange().location)")
+            self.shootWindow(to: URL(fileURLWithPath: shot.replacingOccurrences(of: ".png", with: "-pinned.png")))
+            click()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            Log.info("margin test: clicked again → pinned \(self.pinnedStart.map(String.init) ?? "none"), \(String(describing: self.startPoint))")
             NSApp.terminate(nil)
         }
     }

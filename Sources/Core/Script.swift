@@ -170,6 +170,33 @@ struct Script {
         return tokens[min(max(0, t), tokens.count - 1)].sentence
     }
 
+    /// 第 t 个词所在的那一句，提词条上显示的样子（不带 ** ~~ 这些记号，停顿换成空格）。
+    func sentenceText(ofToken t: Int) -> String {
+        guard !tokens.isEmpty else { return "" }
+        let current = sentences[sentence(ofToken: t)]
+        let first = tokens[current.firstToken].range
+        let last = tokens[max(current.firstToken, current.endToken - 1)].range
+        let range = NSRange(location: first.location, length: NSMaxRange(last) - first.location)
+        return (display as NSString).substring(with: range)
+            .replacingOccurrences(of: Script.pauseMark, with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 原文改了以后，原来的位置 offset 挪到哪：改动前面的不动，后面的跟着长短挪，落在改动里面的放到改动开头。
+    /// （编辑器左边放好的 ▶ 靠它跟着字走。）
+    static func rebase(_ offset: Int, from old: String, to new: String) -> Int {
+        let a = Array(old.utf16), b = Array(new.utf16)
+        // 前面一样的、后面一样的各自量到最长（重复的字会让两头重叠，比如删掉「第二句。\n第」还是「第二句。\n」都说得通）：
+        // offset 前面的字都没动就不挪，后面的字都没动就跟着长短挪
+        var prefix = 0
+        while prefix < a.count, prefix < b.count, a[prefix] == b[prefix] { prefix += 1 }
+        if offset < prefix { return offset }
+        var suffix = 0
+        while suffix < a.count, suffix < b.count, a[a.count - 1 - suffix] == b[b.count - 1 - suffix] { suffix += 1 }
+        if offset >= a.count - suffix { return max(0, offset + b.count - a.count) }
+        return min(prefix, b.count)
+    }
+
     /// 匀速念完剩下的要多久。
     func duration(from t: Int = 0, perMinute: Double) -> TimeInterval {
         guard perMinute > 0 else { return 0 }

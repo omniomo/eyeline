@@ -34,8 +34,6 @@
  "While prompting": "Pendant la lecture",
  "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "Ces touches marchent dans toutes les apps tant que le bandeau est affiché, et redeviennent normales quand il se ferme.",
  "Prompt": "Lecture",
- "Start from ▶": "Commencer à ▶",
- "Start from the Beginning": "Commencer au début",
  "Bigger": "Plus grand",
  "Smaller": "Plus petit",
  "Microphone is off — scrolling steadily": "Micro désactivé — défilement régulier",
@@ -57,7 +55,6 @@
  "Stop  ⌥Esc": "Arrêter  ⌥Esc",
  "Start  ⌘↩": "Commencer  ⌘↩",
  "Start": "Commencer",
- "From the blue dot to the end, at your speed": "Du point bleu à la fin, à ta vitesse",
  "Slower  ⌥↓": "Plus lent  ⌥↓",
  "Faster  ⌥↑": "Plus vite  ⌥↑",
  "Allow the microphone in System Settings": "Autorise le micro dans Réglages Système",
@@ -115,7 +112,6 @@
  "Next slide's lines": "Texte de la diapo suivante",
  "On an empty line: next slide": "Sur une ligne vide : diapo suivante",
  "Start or stop": "Commencer ou arrêter",
- "Start from the top": "Reprendre du début",
  "How the words move": "Défilement",
  "Bigger ribbon text": "Texte du bandeau plus grand",
  "Smaller ribbon text": "Texte du bandeau plus petit",
@@ -221,5 +217,10 @@
  "French": "Français",
  "German": "Allemand",
  "Spanish": "Espagnol",
- "Portuguese": "Portugais"
+ "Portuguese": "Portugais",
+ "About how long it takes to read, at your speed": "Durée de lecture approximative, à ta vitesse",
+ "Back to the Beginning": "Revenir au début",
+ "Play from slide %lld": "Démarrer à la diapo %lld",
+ "Play from “%@”": "Démarrer à « %@ »",
+ "Start Here": "Démarrer ici"
 }

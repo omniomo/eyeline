@@ -34,8 +34,6 @@
  "While prompting": "프롬프트 중",
  "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "프롬프터가 떠 있는 동안에는 어느 앱에서나 이 키를 쓸 수 있어요. 닫히면 원래대로 돌아가요.",
  "Prompt": "프롬프트",
- "Start from ▶": "▶부터 시작",
- "Start from the Beginning": "처음부터 시작",
  "Bigger": "글자 크게",
  "Smaller": "글자 작게",
  "Microphone is off — scrolling steadily": "마이크가 꺼져 있어 일정한 속도로 넘겨요",
@@ -57,7 +55,6 @@
  "Stop  ⌥Esc": "정지  ⌥Esc",
  "Start  ⌘↩": "시작  ⌘↩",
  "Start": "시작",
- "From the blue dot to the end, at your speed": "지금 속도로 파란 점부터 끝까지 읽는 시간",
  "Slower  ⌥↓": "느리게  ⌥↓",
  "Faster  ⌥↑": "빠르게  ⌥↑",
  "Allow the microphone in System Settings": "시스템 설정에서 마이크를 허용해 주세요",
@@ -115,7 +112,6 @@
  "Next slide's lines": "다음 슬라이드 대사",
  "On an empty line: next slide": "빈 줄에서: 다음 슬라이드",
  "Start or stop": "시작 / 정지",
- "Start from the top": "처음부터",
  "How the words move": "넘기는 방식",
  "Bigger ribbon text": "프롬프터 글자 크게",
  "Smaller ribbon text": "프롬프터 글자 작게",
@@ -221,5 +217,10 @@
  "French": "프랑스어",
  "German": "독일어",
  "Spanish": "스페인어",
- "Portuguese": "포르투갈어"
+ "Portuguese": "포르투갈어",
+ "About how long it takes to read, at your speed": "지금 속도로 읽는 데 걸리는 대략적인 시간",
+ "Back to the Beginning": "처음으로",
+ "Play from slide %lld": "슬라이드 %lld부터 시작",
+ "Play from “%@”": "“%@”부터 시작",
+ "Start Here": "여기서 시작"
 }

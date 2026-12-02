@@ -34,8 +34,6 @@
  "While prompting": "プロンプト中",
  "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "プロンプターが出ている間は、どのアプリでもこれらのキーが使えます。閉じると元に戻ります。",
  "Prompt": "プロンプト",
- "Start from ▶": "▶ から開始",
- "Start from the Beginning": "最初から開始",
  "Bigger": "文字を大きく",
  "Smaller": "文字を小さく",
  "Microphone is off — scrolling steadily": "マイクがオフのため、一定速度で進めます",
@@ -57,7 +55,6 @@
  "Stop  ⌥Esc": "停止  ⌥Esc",
  "Start  ⌘↩": "開始  ⌘↩",
  "Start": "開始",
- "From the blue dot to the end, at your speed": "今の速さで、青い点から最後まで読む時間",
  "Slower  ⌥↓": "遅く  ⌥↓",
  "Faster  ⌥↑": "速く  ⌥↑",
  "Allow the microphone in System Settings": "「システム設定」でマイクを許可してください",
@@ -115,7 +112,6 @@
  "Next slide's lines": "次のスライドのセリフ",
  "On an empty line: next slide": "空の行で：次のスライド",
  "Start or stop": "開始 / 停止",
- "Start from the top": "最初から",
  "How the words move": "進み方",
  "Bigger ribbon text": "プロンプターの文字を大きく",
  "Smaller ribbon text": "プロンプターの文字を小さく",
@@ -221,5 +217,10 @@
  "French": "フランス語",
  "German": "ドイツ語",
  "Spanish": "スペイン語",
- "Portuguese": "ポルトガル語"
+ "Portuguese": "ポルトガル語",
+ "About how long it takes to read, at your speed": "今の速さで読み終えるまでの目安",
+ "Back to the Beginning": "最初に戻る",
+ "Play from slide %lld": "スライド %lld から開始",
+ "Play from “%@”": "「%@」から開始",
+ "Start Here": "ここから開始"
 }

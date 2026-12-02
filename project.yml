@@ -18,8 +18,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.5"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "0.1.6"
+    CURRENT_PROJECT_VERSION: "10"
     # 用开发证书签名（不要 ad-hoc）：ad-hoc 每编译一次签名就变，系统会当成另一个 App，
     # 摄像头、麦克风、屏幕录制的权限每次都要重新给
     CODE_SIGN_IDENTITY: "Apple Development"

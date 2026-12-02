@@ -259,7 +259,6 @@ struct ShortcutsView: View {
         [
             Group(title: String(localized: "Start"), rows: [
                 Row(keys: ["⌘", "↩"], text: String(localized: "Start or stop")),
-                Row(keys: ["⇧", "⌘", "↩"], text: String(localized: "Start from the top")),
                 Row(keys: ["⌘", "1–4"], text: String(localized: "How the words move")),
                 Row(keys: ["⌥", "⌘", "="], text: String(localized: "Bigger ribbon text")),
                 Row(keys: ["⌥", "⌘", "-"], text: String(localized: "Smaller ribbon text")),

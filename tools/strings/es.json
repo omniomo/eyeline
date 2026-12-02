@@ -34,8 +34,6 @@
  "While prompting": "Mientras lees",
  "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "Estas teclas funcionan en cualquier app mientras se ve la cinta, y vuelven a lo normal al cerrarla.",
  "Prompt": "Leer",
- "Start from ▶": "Empezar desde ▶",
- "Start from the Beginning": "Empezar desde el principio",
  "Bigger": "Más grande",
  "Smaller": "Más pequeño",
  "Microphone is off — scrolling steadily": "Micrófono desactivado: avance constante",
@@ -57,7 +55,6 @@
  "Stop  ⌥Esc": "Detener  ⌥Esc",
  "Start  ⌘↩": "Empezar  ⌘↩",
  "Start": "Empezar",
- "From the blue dot to the end, at your speed": "Del punto azul al final, a tu ritmo",
  "Slower  ⌥↓": "Más lento  ⌥↓",
  "Faster  ⌥↑": "Más rápido  ⌥↑",
  "Allow the microphone in System Settings": "Permite el micrófono en Ajustes del Sistema",
@@ -115,7 +112,6 @@
  "Next slide's lines": "Texto de la diapositiva siguiente",
  "On an empty line: next slide": "En una línea vacía: siguiente diapositiva",
  "Start or stop": "Empezar o detener",
- "Start from the top": "Desde el principio",
  "How the words move": "Cómo avanza el texto",
  "Bigger ribbon text": "Texto de la cinta más grande",
  "Smaller ribbon text": "Texto de la cinta más pequeño",
@@ -221,5 +217,10 @@
  "French": "Francés",
  "German": "Alemán",
  "Spanish": "Español",
- "Portuguese": "Portugués"
+ "Portuguese": "Portugués",
+ "About how long it takes to read, at your speed": "Lo que tardas en leerlo, a tu ritmo",
+ "Back to the Beginning": "Volver al principio",
+ "Play from slide %lld": "Empezar en la diapositiva %lld",
+ "Play from “%@”": "Empezar en «%@»",
+ "Start Here": "Empezar aquí"
 }

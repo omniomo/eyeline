@@ -4,7 +4,10 @@ import AppKit
 // MARK: - 编辑器
 //
 // 一张白纸，字在中间一栏（最宽 640）。提词的时候不能改字：念过的部分变成雾灰，
-// 纸会跟着滚到正在念的那一行。左边空白里有一个蓝色的小 ▶，标出按播放会从哪一句开始（光标所在那一句的开头）。
+// 纸会跟着滚到正在念的那一行。
+// 左边空白里一个蓝色的 ▶ 标着按播放从哪开始：默认是第一句。光标所在的那一行、鼠标移到左边空白对着的那一行，
+// 浮着一个淡淡的 ▶，点一下蓝 ▶ 就挪过去；点挪过去的蓝 ▶，回到第一句。右键菜单里也有「从这里开始」。
+// 光标在哪本身不改从哪开始。
 
 struct ScriptEditor: NSViewRepresentable {
     @Binding var text: String
@@ -12,8 +15,14 @@ struct ScriptEditor: NSViewRepresentable {
     var editable: Bool
     /// 提词时：原文里念到哪了。
     var progress: Int?
-    /// 播放会从原文哪里开始（左边的 ▶）。
+    /// 从哪开始（左边蓝色的 ▶）：自己放的，或者第一句；没有字是 nil，不画。
     var startOffset: Int?
+    /// 蓝 ▶ 是自己放的（点它拿掉、回到第一句）；不是就是本来的开头，点它没事。
+    var startPinned = false
+    /// 左边空白对着显示出来的一行（原文起止）：点下去 ▶ 会放到哪；这一行没有要念的字是 nil。
+    var startTarget: (Int, Int) -> Int? = { _, _ in nil }
+    /// 在左边空白里点了：▶ 放到这里（nil：拿掉）。
+    var onPin: (Int?) -> Void = { _ in }
     /// 要求把光标放到这里（serial 变了才执行）。top：把这一行滚到最上面（翻幻灯片时用）。
     var focus: (offset: Int, serial: Int, top: Bool)?
     /// 一页一段的稿子：每一页从哪开始，左边空白里标上页码。
@@ -118,6 +127,9 @@ struct ScriptEditor: NSViewRepresentable {
 
         textView.pageMarks = pageMarks
         textView.isEditable = editable
+        textView.startPinned = startPinned
+        textView.startTarget = { [weak coordinator] in coordinator?.parent.startTarget($0, $1) }
+        textView.onPin = { [weak coordinator] in coordinator?.parent.onPin($0) }
         textView.startOffset = progress == nil ? startOffset : nil
         textView.showProgress(progress)
     }
@@ -165,8 +177,23 @@ struct ScriptEditor: NSViewRepresentable {
 }
 
 final class PaperTextView: NSTextView {
-    // 右键菜单只留剪切、拷贝、粘贴：系统那一长串（写作工具、自动填充、服务、语音……）用不上
-    override func menu(for event: NSEvent) -> NSMenu? { TextMenu.make() }
+    // 右键菜单只留剪切、拷贝、粘贴（系统那一长串写作工具、自动填充、服务、语音……用不上），加一个「从这里开始」
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = TextMenu.make()
+        let index = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
+        if let target = lineTarget(at: index), target != startOffset {
+            menu.addItem(.separator())
+            let item = NSMenuItem(title: String(localized: "Start Here"), action: #selector(startHere(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = target
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func startHere(_ sender: NSMenuItem) {
+        if let target = sender.representedObject as? Int { onPin?(target) }
+    }
 
     // 鼠标：只在看得见字、没被盖住的地方是 I 形；底栏、面板、回放盖着的地方是箭头（见 TextCursor）
     override func resetCursorRects() {
@@ -181,10 +208,21 @@ final class PaperTextView: NSTextView {
             window.invalidateCursorRects(for: self)
         }
     }
-    override func cursorUpdate(with event: NSEvent) { TextCursor.update(self, event) }
+    override func cursorUpdate(with event: NSEvent) { updateCursor(event) }
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        TextCursor.update(self, event)
+        updateCursor(event)
+    }
+    /// 平常照 TextCursor；在左边空白里对着能放 ▶ 的一行：手形，浮出淡的 ▶。
+    private func updateCursor(_ event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let target = TextCursor.rects(in: self).contains { $0.contains(point) } ? marginTarget(at: point) : nil
+        hoverStart = target
+        if target != nil {
+            NSCursor.pointingHand.set()
+        } else {
+            TextCursor.update(self, event)
+        }
     }
 
     var placeholder = ""
@@ -194,6 +232,82 @@ final class PaperTextView: NSTextView {
 
     var startOffset: Int? {
         didSet { if startOffset != oldValue { needsDisplay = true } }
+    }
+    var startPinned = false
+    var startTarget: ((Int, Int) -> Int?)?
+    var onPin: ((Int?) -> Void)?
+    /// 鼠标在左边空白里：对着的那一行，点下去 ▶ 会放到哪（画一个淡的）。
+    private var hoverStart: Int? {
+        didSet { if hoverStart != oldValue { needsDisplay = true } }
+    }
+
+    /// 原文 index 所在的那一行（显示出来的一行）：▶ 能放到哪。提词时（不能改字）、没有字是 nil。
+    private func lineTarget(at index: Int) -> Int? {
+        guard isEditable, let layoutManager else { return nil }
+        let length = (string as NSString).length
+        guard length > 0 else { return nil }
+        let glyph = layoutManager.glyphIndexForCharacter(at: min(max(0, index), length - 1))
+        var glyphs = NSRange()
+        _ = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &glyphs)
+        let chars = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        return startTarget?(chars.location, NSMaxRange(chars))
+    }
+
+    /// 光标所在那一行能放 ▶ 的话，左边浮一个淡的（一点进稿子就看得见能点）。没在打字（键盘不在这）就不浮。
+    private var caretTarget: Int? {
+        guard window?.firstResponder === self else { return nil }
+        return lineTarget(at: selectedRange().location)
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.resignFirstResponder()
+    }
+
+    /// 左边空白里 point 这一行：点下去 ▶ 放到哪。不在左边空白、没有字、提词时（不能改字）是 nil。
+    private func marginTarget(at point: NSPoint) -> Int? {
+        guard isEditable, !string.isEmpty, let layoutManager, let textContainer,
+              point.x < textContainerOrigin.x - 2, point.x > textContainerOrigin.x - 120 else { return nil }
+        let inContainer = NSPoint(x: 0, y: point.y - textContainerOrigin.y)
+        let glyph = layoutManager.glyphIndex(for: inContainer, in: textContainer)
+        var glyphs = NSRange()
+        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &glyphs)
+        guard inContainer.y >= line.minY, inContainer.y < line.maxY else { return nil }
+        let chars = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        guard let target = startTarget?(chars.location, NSMaxRange(chars)) else { return nil }
+        // 对着的就是本来的开头（第一句）：已经是从这开始了，没什么可点的
+        return target == startOffset && !startPinned ? nil : target
+    }
+
+    private var hoverArea: NSTrackingArea?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        hoverStart = nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if let target = marginTarget(at: point) {
+            // 点在已经放好的那个 ▶ 上：拿掉，从头开始
+            onPin?(target == startOffset ? nil : target)
+            hoverStart = nil
+            return
+        }
+        super.mouseDown(with: event)
     }
 
     var pageMarks: [(number: Int, offset: Int)] = [] {
@@ -404,26 +518,32 @@ final class PaperTextView: NSTextView {
                                        y: line.midY + textContainerOrigin.y - size.height / 2), withAttributes: attributes)
             }
         }
-        // 「从这里开始」：左边空白里一个蓝色的小播放三角，对着开始的那一行（在最前面也标，一看就知道按播放从哪念）。
-        if let startOffset, startOffset >= 0, let layoutManager {
-            let length = (string as NSString).length
-            guard startOffset < length else { return }
-            let glyph = layoutManager.glyphIndexForCharacter(at: startOffset)
-            let rect = layoutManager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
-            let center = NSPoint(x: textContainerOrigin.x - 16, y: rect.midY + textContainerOrigin.y)
-            let play = NSBezierPath()
-            play.move(to: NSPoint(x: center.x - 3, y: center.y - 4.5))
-            play.line(to: NSPoint(x: center.x + 4.5, y: center.y))
-            play.line(to: NSPoint(x: center.x - 3, y: center.y + 4.5))
-            play.close()
-            play.lineJoinStyle = .round
-            play.lineWidth = 1.5
-            let blue = NSColor(srgbRed: 0x4A / 255, green: 0xA8 / 255, blue: 0xFF / 255, alpha: 1)
-            blue.setFill()
-            blue.setStroke()
-            play.fill()
-            play.stroke()
+        // 「从这里开始」：放好的那一句，左边空白里一个蓝色的小播放三角；光标所在、鼠标对着的那一行浮一个淡的。
+        if let startOffset { drawStart(at: startOffset, alpha: startPinned && hoverStart == startOffset ? 0.55 : 1) }
+        for ghost in Set([hoverStart, caretTarget].compactMap { $0 }) where ghost != startOffset {
+            drawStart(at: ghost, alpha: ghost == hoverStart ? 0.45 : 0.3)
         }
+    }
+
+    private func drawStart(at offset: Int, alpha: CGFloat) {
+        guard offset >= 0, let layoutManager else { return }
+        let length = (string as NSString).length
+        guard offset < length else { return }
+        let glyph = layoutManager.glyphIndexForCharacter(at: offset)
+        let rect = layoutManager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+        let center = NSPoint(x: textContainerOrigin.x - 16, y: rect.midY + textContainerOrigin.y)
+        let play = NSBezierPath()
+        play.move(to: NSPoint(x: center.x - 3, y: center.y - 4.5))
+        play.line(to: NSPoint(x: center.x + 4.5, y: center.y))
+        play.line(to: NSPoint(x: center.x - 3, y: center.y + 4.5))
+        play.close()
+        play.lineJoinStyle = .round
+        play.lineWidth = 1.5
+        let blue = Paper.nsAccent.withAlphaComponent(alpha)
+        blue.setFill()
+        blue.setStroke()
+        play.fill()
+        play.stroke()
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {

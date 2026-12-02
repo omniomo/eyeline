@@ -501,7 +501,10 @@ struct EditorPane: View {
                 documentID: document.id,
                 editable: !model.promptingSelection,
                 progress: model.progressOffset,
-                startOffset: model.playStart,
+                startOffset: model.pinnedStart ?? model.firstSentenceStart,
+                startPinned: model.pinnedStart != nil,
+                startTarget: { model.startTarget(from: $0, to: $1) },
+                onPin: { model.pinStart($0) },
                 focus: model.focusRequest,
                 pageMarks: model.pageMarks,
                 zoom: prefs.zoom,
@@ -572,9 +575,18 @@ struct ControlBar: View {
                 // 滚动方式：只放一个按钮（当前这种的图标），点开是四张带动画的卡片（见 ModePicker）；⌘1–4 直接换
                 ModeButton(model: model, mode: mode)
                     .coachAnchor("modes")
-                PlayButton(active: active, starting: model.starting, enabled: (active || model.canPlay) && !model.starting) { model.play() }
+                // 不从头开始：播放键往左展开，写上从哪开始（和编辑器左边的 ▶ 说的是同一处）；旁边一个 ⏮ 回到开头
+                let label = active || model.starting ? nil : model.startPoint?.buttonLabel
+                if label != nil {
+                    IconToggle(symbol: "backward.end.fill", selected: false, help: String(localized: "Back to the Beginning")) {
+                        model.pinStart(nil)
+                    }
+                    .transition(.opacity)
+                }
+                PlayButton(active: active, starting: model.starting, enabled: (active || model.canPlay) && !model.starting,
+                           label: label) { model.play() }
                     .coachAnchor("play")
-                    .padding(.leading, 10)
+                    .padding(.leading, label == nil ? 10 : 4)
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 20)
@@ -585,6 +597,18 @@ struct ControlBar: View {
                 .allowsHitTesting(false)
         }
         .animation(.omoOut(0.3), value: mode)
+        .animation(.omoOut(0.3), value: model.startPoint?.buttonLabel == nil)
+    }
+}
+
+extension AppModel.StartPoint {
+    /// 播放键上写的字：从头就不写（还是那颗圆的 ▶）；不然写从第几页、从哪一句开始。
+    var buttonLabel: String? {
+        switch self {
+        case .top: return nil
+        case .slide(let number): return String(localized: "Play from slide \(number)")
+        case .line(let text): return String(localized: "Play from “\(text)”")
+        }
     }
 }
 
@@ -626,34 +650,50 @@ struct PlayButton: View {
     /// 摄像头正在打开：按钮先变成红色的录制点，开始录了提词条就出来。
     var starting = false
     let enabled: Bool
+    /// 不从头开始时写上从哪开始：圆按钮往左展开成一颗胶囊。nil 就是圆的。
+    var label: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ZStack {
-                Circle().fill(starting ? AnyShapeStyle(Color(rgb: 0xE5484D)) : enabled ? AnyShapeStyle(Paper.accentFill) : AnyShapeStyle(Paper.line))
-                    .shadow(color: enabled && !starting ? Paper.accent.opacity(0.35) : .clear, radius: 8, y: 3)
+            HStack(spacing: 8) {
                 if starting {
                     Circle().fill(.white).frame(width: 12, height: 12)
                 } else {
                     Image(systemName: active ? "stop.fill" : "play.fill")
                         .font(.system(size: active ? 13 : 15, weight: .semibold))
                         .foregroundStyle(.white)
-                        .offset(x: active ? 0 : 1.5)
+                        .offset(x: active || label != nil ? 0 : 1.5)
                         .symbolReplaceTransition()
                 }
+                if let label {
+                    Text(label)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .transition(.opacity)
+                }
             }
-            .frame(width: 46, height: 46)
+            .padding(.leading, label == nil ? 0 : 17)
+            .padding(.trailing, label == nil ? 0 : 20)
+            .frame(minWidth: 46, minHeight: 46, maxHeight: 46)
+            .background {
+                // 圆的时候就是一个圆，展开了是同一块颜色拉长的胶囊
+                Capsule().fill(starting ? AnyShapeStyle(Color(rgb: 0xE5484D)) : enabled ? AnyShapeStyle(Paper.accentFill) : AnyShapeStyle(Paper.line))
+                    .shadow(color: enabled && !starting ? Paper.accent.opacity(0.35) : .clear, radius: 8, y: 3)
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)
         .keyboardShortcut(.return, modifiers: .command)
         .hoverTip(active ? String(localized: "Stop  ⌥Esc") : String(localized: "Start  ⌘↩"))
-        .accessibilityLabel(active ? String(localized: "Stop") : String(localized: "Start"))
+        .accessibilityLabel(active ? String(localized: "Stop") : label ?? String(localized: "Start"))
     }
 }
 
-/// 没开始：从光标处念完大约多久。提词中：已经念了多久。
+/// 没开始：从开始的地方念完大约多久。提词中：已经念了多久。
 struct TimeLabel: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: Prompter
@@ -684,12 +724,12 @@ struct TimeLabel: View {
             }
         } else if model.document != nil {
             let script = model.currentScript
-            let from = script.token(atRaw: model.cursor) >= script.count ? 0 : script.token(atRaw: model.cursor)
+            let from = min(script.token(atRaw: model.startOffset), script.count)
             if !script.isEmpty {
                 Text("≈ \(Prompter.clock(script.duration(from: from, perMinute: prefs.speed(for: script))))")
                     .font(.system(size: 13).monospacedDigit())
                     .foregroundStyle(Paper.gray)
-                    .hoverTip(String(localized: "From the blue dot to the end, at your speed"))
+                    .hoverTip(String(localized: "About how long it takes to read, at your speed"))
             }
         }
     }

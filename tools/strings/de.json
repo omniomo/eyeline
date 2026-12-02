@@ -34,8 +34,6 @@
  "While prompting": "Beim Ablesen",
  "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "Diese Tasten funktionieren in jeder App, solange die Textleiste zu sehen ist, und sind danach wieder normal.",
  "Prompt": "Ablesen",
- "Start from ▶": "Ab ▶ starten",
- "Start from the Beginning": "Von vorn starten",
  "Bigger": "Größer",
  "Smaller": "Kleiner",
  "Microphone is off — scrolling steadily": "Mikrofon ist aus – gleichmäßiger Lauf",
@@ -57,7 +55,6 @@
  "Stop  ⌥Esc": "Stopp  ⌥Esc",
  "Start  ⌘↩": "Starten  ⌘↩",
  "Start": "Starten",
- "From the blue dot to the end, at your speed": "Vom blauen Punkt bis zum Ende, in deinem Tempo",
  "Slower  ⌥↓": "Langsamer  ⌥↓",
  "Faster  ⌥↑": "Schneller  ⌥↑",
  "Allow the microphone in System Settings": "Erlaube das Mikrofon in den Systemeinstellungen",
@@ -115,7 +112,6 @@
  "Next slide's lines": "Text der nächsten Folie",
  "On an empty line: next slide": "In einer leeren Zeile: nächste Folie",
  "Start or stop": "Starten oder stoppen",
- "Start from the top": "Von vorn",
  "How the words move": "Wie der Text läuft",
  "Bigger ribbon text": "Größerer Text in der Leiste",
  "Smaller ribbon text": "Kleinerer Text in der Leiste",
@@ -221,5 +217,10 @@
  "French": "Französisch",
  "German": "Deutsch",
  "Spanish": "Spanisch",
- "Portuguese": "Portugiesisch"
+ "Portuguese": "Portugiesisch",
+ "About how long it takes to read, at your speed": "Ungefähre Lesedauer in deinem Tempo",
+ "Back to the Beginning": "Zurück zum Anfang",
+ "Play from slide %lld": "Ab Folie %lld starten",
+ "Play from “%@”": "Ab „%@“ starten",
+ "Start Here": "Hier starten"
 }

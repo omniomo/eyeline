@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 // - 点幻灯片、翻幻灯片：那一页滚出来，光标放进它的话里。光标进了哪一页，幻灯片就翻到哪一页。
 // - ↑ ↓ 走到头、Tab、在空行上回车：到上一页 / 下一页（空一行就是翻一页）。粘贴整篇稿子：按空行分到后面几页。
 // - 提词时整个窗口变成放映（见 SlideShow）。
+// - 从哪开始：页码前面一个蓝色的 ▶，默认在第一页。点某一页的页码，蓝 ▶ 挪到这一页；再点一下回到第一页。
+//   选中的那一页（光标在它的话里）页码前浮一个淡的 ▶，一看就知道能点。
 
 struct Storyboard: View {
     @ObservedObject var model: AppModel
@@ -23,6 +25,9 @@ struct Storyboard: View {
         let paged = model.paged
         let prompting = model.promptingSelection
         let active = model.activePage
+        let pinned = model.pinnedPage
+        // 蓝 ▶ 在哪一页：放了的那页，没放就是第一页（有话可念的第一页）
+        let startPage = pinned ?? paged.pages.first(where: { $0.range.length > 0 })?.number ?? 1
         let rows = max(1, deck.pageCount, paged.pages.count)
         // 幻灯片默认 640 宽，⌘= ⌘- 或捏合缩放；窗口窄了就跟着窗口
         let zoom = CGFloat(prefs.zoom)
@@ -32,7 +37,7 @@ struct Storyboard: View {
                 LazyVStack(spacing: (26 * zoom).rounded()) {
                     ForEach(Array(1...rows), id: \.self) { number in
                         SlideCard(number: number, width: card, text: paged.text(ofPage: number), inDeck: number <= deck.pageCount,
-                                  active: number == active, prompting: prompting,
+                                  active: number == active, prompting: prompting, start: number == startPage, pinned: pinned == number,
                                   progress: model.pageProgress(number),
                                   focus: model.pageFocus.flatMap { $0.page == number ? ($0.serial, $0.atEnd) : nil },
                                   deck: deck, model: model)
@@ -78,6 +83,10 @@ private struct SlideCard: View {
     let inDeck: Bool
     let active: Bool
     let prompting: Bool
+    /// 按播放从这一页开始（页码前面蓝 ▶）。
+    let start: Bool
+    /// 是自己点了页码放的（再点拿掉）。
+    let pinned: Bool
     let progress: Int?
     let focus: (serial: Int, atEnd: Bool)?
     @ObservedObject var deck: SlideDeck
@@ -120,16 +129,71 @@ private struct SlideCard: View {
         .onHover { hovering = $0 }
         .animation(.omoOut(0.2), value: hovering)
         .overlay(alignment: .topLeading) {
-            Text(inDeck ? "\(number)" : String(localized: "Not in the slides"))
-                .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                .foregroundStyle(Paper.gray)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Color.white.opacity(0.9)))
-                .padding(10)
-                .allowsHitTesting(false)
+            if inDeck {
+                PageNumber(number: number, start: start, pinned: pinned, enabled: !prompting && !text.isEmpty && (pinned || !start),
+                           suggested: active) { model.pinPage(number) }
+                    .padding(10)
+            } else {
+                Text("Not in the slides")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Paper.gray)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.white.opacity(0.9)))
+                    .padding(10)
+                    .allowsHitTesting(false)
+            }
         }
         .animation(.omoOut(0.25), value: active)
+    }
+}
+
+/// 幻灯片左上角的页码：从这页开始的，前面一个蓝色的 ▶。点一下从这一页开始，再点回到第一页。
+/// 鼠标放上去、选中的那页，先浮出一个淡的 ▶。这一页没写话（没得念）、提词时：只是页码。
+private struct PageNumber: View {
+    let number: Int
+    let start: Bool
+    let pinned: Bool
+    let enabled: Bool
+    /// 选中的这一页：不用鼠标放上来也浮一个淡的 ▶。
+    var suggested = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        if enabled {
+            badge
+                .hoverTip(pinned ? String(localized: "Back to the Beginning") : String(localized: "Start Here"), alignment: .topLeading, lift: 32)
+        } else {
+            badge
+        }
+    }
+
+    private var badge: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if start || (enabled && (hovering || suggested)) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Paper.accent.opacity(start ? (pinned && hovering ? 0.55 : 1) : hovering ? 0.6 : 0.4))
+                        .transition(.opacity)
+                }
+                Text("\(number)")
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(start ? Paper.accentText : Paper.gray)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color.white.opacity(0.9)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+        // 不能点的时候只是页码（不用 disabled：那样蓝 ▶ 会被系统调暗）
+        .allowsHitTesting(enabled)
+        .onHover { hovering = $0 }
+        .animation(.omoOut(0.18), value: hovering)
+        .animation(.omoOut(0.25), value: pinned)
+        .accessibilityLabel(pinned ? String(localized: "Back to the Beginning") : String(localized: "Start Here"))
     }
 }
 

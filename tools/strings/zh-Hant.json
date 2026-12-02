@@ -34,8 +34,6 @@
  "While prompting": "提詞時",
  "These keys work in any app while the ribbon is showing, and go back to normal when it closes.": "提詞條出現的時候，這些按鍵在任何 App 裡都能用；提詞條收起後就恢復原樣。",
  "Prompt": "提詞",
- "Start from ▶": "從 ▶ 開始",
- "Start from the Beginning": "從頭開始",
  "Bigger": "放大字級",
  "Smaller": "縮小字級",
  "Microphone is off — scrolling steadily": "麥克風沒有打開，改成等速捲動",
@@ -57,7 +55,6 @@
  "Stop  ⌥Esc": "停止  ⌥Esc",
  "Start  ⌘↩": "開始  ⌘↩",
  "Start": "開始",
- "From the blue dot to the end, at your speed": "照目前的速度，從藍點讀到結尾大概要多久",
  "Slower  ⌥↓": "減速  ⌥↓",
  "Faster  ⌥↑": "加速  ⌥↑",
  "Allow the microphone in System Settings": "請到「系統設定」允許使用麥克風",
@@ -115,7 +112,6 @@
  "Next slide's lines": "下一頁台詞",
  "On an empty line: next slide": "在空行上：下一頁",
  "Start or stop": "開始 / 停止",
- "Start from the top": "從頭開始",
  "How the words move": "捲動方式",
  "Bigger ribbon text": "提詞條字放大",
  "Smaller ribbon text": "提詞條字縮小",
@@ -221,5 +217,10 @@
  "French": "法文",
  "German": "德文",
  "Spanish": "西班牙文",
- "Portuguese": "葡萄牙文"
+ "Portuguese": "葡萄牙文",
+ "About how long it takes to read, at your speed": "照目前的速度，念完大概要多久",
+ "Back to the Beginning": "回到開頭",
+ "Play from slide %lld": "從第 %lld 頁開始",
+ "Play from “%@”": "從「%@」開始",
+ "Start Here": "從這裡開始"
 }

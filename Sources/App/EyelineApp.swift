@@ -97,13 +97,10 @@ struct PromptCommands: Commands {
                 Button("Stop") { model.play() }
                     .keyboardShortcut(.return, modifiers: .command)
             } else {
-                Button("Start from ▶") { model.play() }
+                Button("Start") { model.play() }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(!model.canPlay)
             }
-            Button("Start from the Beginning") { model.play(fromBeginning: true) }
-                .keyboardShortcut(.return, modifiers: [.command, .shift])
-                .disabled(prompter.isActive || !model.canPlay)
             Divider()
             ForEach(Array(PromptMode.allCases.enumerated()), id: \.element) { index, mode in
                 Toggle(mode.title, isOn: Binding(get: { (prompter.isActive ? prompter.activeMode : prefs.mode) == mode },
